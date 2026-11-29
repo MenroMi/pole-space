@@ -2,7 +2,12 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 
-import { getMoveByIdAction, getRelatedMovesAction, MovePlayer } from '@/features/moves';
+import {
+  getMoveByIdAction,
+  getMoveUserState,
+  getRelatedMovesAction,
+  MovePlayer,
+} from '@/features/moves';
 import MoveBreadcrumb from '@/features/moves/components/MoveBreadcrumb';
 import RelatedMoves from '@/features/moves/components/RelatedMoves';
 import { extractVideoId } from '@/features/moves/lib/youtube';
@@ -13,6 +18,7 @@ import { auth } from '@/shared/lib/auth';
 // with no moves marks the route static and the first visit to any move fails with a 500.
 export const dynamic = 'force-dynamic';
 
+// Shared by generateMetadata and the page, so the move is read once per request.
 const getMove = cache(getMoveByIdAction);
 
 export async function generateMetadata({
@@ -21,7 +27,7 @@ export async function generateMetadata({
   params: Promise<{ id: string; locale: Locale }>;
 }): Promise<Metadata> {
   const { id, locale } = await params;
-  const move = await getMove(id, locale, undefined);
+  const move = await getMove(id, locale);
   if (!move) return {};
 
   const videoId = extractVideoId(move.youtubeUrl);
@@ -48,7 +54,10 @@ export default async function MoveDetailPage({
   const { id, locale } = await params;
   const session = await auth();
   const userId = session?.user?.id;
-  const move = await getMoveByIdAction(id, locale, userId);
+  const [move, userState] = await Promise.all([
+    getMove(id, locale),
+    userId ? getMoveUserState(id, userId) : null,
+  ]);
 
   if (!move) return notFound();
 
@@ -58,7 +67,6 @@ export default async function MoveDetailPage({
     locale,
   );
 
-  const isFavourited = move.favourites.length > 0;
   const isAuthenticated = !!userId;
 
   return (
@@ -79,9 +87,9 @@ export default async function MoveDetailPage({
         tags={move.tags}
         poleTypes={move.poleTypes}
         moveId={move.id}
-        isFavourited={isFavourited}
+        isFavourited={userState?.isFavourited ?? false}
         isAuthenticated={isAuthenticated}
-        currentProgress={move.currentProgress}
+        currentProgress={userState?.currentProgress ?? null}
         gripType={move.gripType}
         entry={move.entry}
         duration={move.duration}

@@ -6,6 +6,7 @@ vi.mock('next/navigation', () => ({ notFound: vi.fn() }));
 vi.mock('@/shared/lib/auth', () => ({ auth: vi.fn() }));
 vi.mock('@/features/moves', () => ({
   getMoveByIdAction: vi.fn(),
+  getMoveUserState: vi.fn(),
   getRelatedMovesAction: vi.fn(),
   MovePlayer: vi.fn(({ title }: { title: string }) => <div data-testid="player">{title}</div>),
 }));
@@ -17,13 +18,19 @@ vi.mock('@/features/moves/components/RelatedMoves', () => ({
 }));
 
 import { auth } from '@/shared/lib/auth';
-import { getMoveByIdAction, getRelatedMovesAction } from '@/features/moves';
+import {
+  getMoveByIdAction,
+  getMoveUserState,
+  getRelatedMovesAction,
+  MovePlayer,
+} from '@/features/moves';
 import * as pageModule from './page';
 import MoveDetailPage, { generateMetadata } from './page';
 
 const mockAuth = auth as ReturnType<typeof vi.fn>;
 const mockGetMove = getMoveByIdAction as ReturnType<typeof vi.fn>;
 const mockGetRelated = getRelatedMovesAction as ReturnType<typeof vi.fn>;
+const mockGetUserState = getMoveUserState as ReturnType<typeof vi.fn>;
 
 const move = {
   id: 'move-1',
@@ -38,8 +45,6 @@ const move = {
   youtubeUrl: 'https://youtube.com/watch?v=dQw4w9WgXcQ',
   imageUrl: null,
   stepsData: [],
-  favourites: [],
-  currentProgress: null,
   tags: [],
   coachNote: null,
   coachNoteAuthor: null,
@@ -68,6 +73,28 @@ describe('MoveDetailPage', () => {
   it('renders MovePlayer with title', async () => {
     render(await MoveDetailPage({ params: Promise.resolve({ id: 'move-1', locale: 'pl' }) }));
     expect(screen.getByTestId('player')).toHaveTextContent('Fireman Spin');
+  });
+
+  it("reads the user's state only when signed in", async () => {
+    await MoveDetailPage({ params: Promise.resolve({ id: 'move-1', locale: 'pl' }) });
+    expect(mockGetUserState).not.toHaveBeenCalled();
+
+    mockAuth.mockResolvedValue({ user: { id: 'user-1' } });
+    mockGetUserState.mockResolvedValue({ isFavourited: true, currentProgress: 'LEARNED' });
+    render(await MoveDetailPage({ params: Promise.resolve({ id: 'move-1', locale: 'pl' }) }));
+    expect(mockGetUserState).toHaveBeenCalledWith('move-1', 'user-1');
+    expect(MovePlayer).toHaveBeenLastCalledWith(
+      expect.objectContaining({ isFavourited: true, currentProgress: 'LEARNED' }),
+      undefined,
+    );
+  });
+
+  it('passes an empty user state to MovePlayer when signed out', async () => {
+    render(await MoveDetailPage({ params: Promise.resolve({ id: 'move-1', locale: 'pl' }) }));
+    expect(MovePlayer).toHaveBeenLastCalledWith(
+      expect.objectContaining({ isFavourited: false, currentProgress: null }),
+      undefined,
+    );
   });
 
   it('renders RelatedMoves', async () => {
