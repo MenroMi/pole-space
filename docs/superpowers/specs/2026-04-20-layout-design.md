@@ -1,5 +1,7 @@
 # Layout Design — Kinetic Gallery
 
+**Status:** Implemented
+
 ## Overview
 
 Two separate layouts: `(main)` for authenticated/catalog pages and `(auth)` for authentication pages. The main layout uses a PageShell component pattern so each page controls its own aside content.

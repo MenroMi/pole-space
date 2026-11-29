@@ -1,5 +1,7 @@
 # Image Focal Point Implementation Plan
 
+> **Status:** Implemented. Historical plan: its checkboxes were not kept up to date.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Let an admin pick a focal point on a move image so the right part stays visible when the image is cropped on cards, the detail hero, and related-move thumbnails.

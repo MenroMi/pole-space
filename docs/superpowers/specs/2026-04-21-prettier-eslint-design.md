@@ -1,7 +1,7 @@
 # Prettier + ESLint Setup — Design
 
 **Date:** 2026-04-21
-**Status:** Draft
+**Status:** Implemented
 **Branch:** `feature/lint-format` (worktree: `.worktrees/lint-format/`)
 
 ## Goal

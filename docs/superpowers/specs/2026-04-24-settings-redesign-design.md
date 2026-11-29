@@ -1,5 +1,7 @@
 # Profile Settings Redesign — Design Spec
 
+**Status:** Implemented
+
 ## Goal
 
 Redesign `/profile/settings` to match the Stitch "Profile: Settings (Dark)" screen: bento grid layout, split name into firstName/lastName/username, show email, unified Save Changes + Discard actions.

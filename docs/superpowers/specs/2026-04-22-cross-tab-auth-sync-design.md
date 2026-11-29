@@ -1,5 +1,7 @@
 # Cross-Tab Auth Sync — Design Spec
 
+**Status:** Implemented
+
 Date: 2026-04-22
 
 ## Problem

@@ -1,5 +1,7 @@
 # Optimistic Re-fetch для admin-таблиц — Implementation Plan
 
+> **Status:** Implemented. Historical plan: its checkboxes were not kept up to date.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Таблицы AdminUsers, AdminMoves, AdminTags остаются видимыми (с opacity 0.5) во время любого re-fetch; полный спиннер показывается только при первой загрузке.

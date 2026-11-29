@@ -2,7 +2,7 @@
 
 **Date:** 2026-06-30
 **Branch:** `fix+catalog-tx`
-**Status:** Approved
+**Status:** Implemented
 
 ## Problem
 

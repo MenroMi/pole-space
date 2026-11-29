@@ -1,5 +1,7 @@
 # Move Detail Page Implementation Plan
 
+> **Status:** Implemented. Historical plan: its checkboxes were not kept up to date.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Build a full `/moves/[id]` detail page with cinematic video hero, specs grid, description, tabbed breakdown, and optimistic favourite toggle.

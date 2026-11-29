@@ -2,7 +2,7 @@
 
 **Date:** 2026-06-30
 **Branch:** `fix+catalog-tx`
-**Status:** Approved
+**Status:** Implemented
 **Stack:** Next.js 16.2.6, React 19.2.4, next-intl 4.11.0
 
 ## Problem

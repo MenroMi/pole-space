@@ -1,5 +1,7 @@
 # Password Input UX — Design Spec
 
+**Status:** Implemented
+
 Date: 2026-04-23
 
 ## Problem

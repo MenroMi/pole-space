@@ -1,5 +1,7 @@
 # Move Detail Redesign — Design Spec
 
+**Status:** Implemented
+
 _2026-04-28_
 
 ## Goal

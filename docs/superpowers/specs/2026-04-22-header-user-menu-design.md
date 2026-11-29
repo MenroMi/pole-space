@@ -1,5 +1,7 @@
 # Header User Menu — Design Spec
 
+**Status:** Implemented
+
 **Date:** 2026-04-22
 **Scope:** Replace static account icon link in Header with an interactive dropdown menu (Radix DropdownMenu + AlertDialog).
 
