@@ -1,8 +1,8 @@
 import pl from './messages/pl.json';
 
-type Messages = typeof pl;
-
-declare global {
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-  interface IntlMessages extends Messages {}
+// next-intl v4 reads message types from AppConfig, so `t('missing.key')` fails to compile.
+declare module 'next-intl' {
+  interface AppConfig {
+    Messages: typeof pl;
+  }
 }

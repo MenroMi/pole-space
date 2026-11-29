@@ -1,3 +1,4 @@
+import type { Difficulty } from '@prisma/client';
 import { getTranslations } from 'next-intl/server';
 
 import MoveCardImage from '@/features/catalog/components/MoveCardImage';
@@ -8,7 +9,7 @@ import { extractVideoId } from '../lib/youtube';
 type RelatedMove = {
   id: string;
   title: string;
-  difficulty: string;
+  difficulty: Difficulty;
   imageUrl: string | null;
   youtubeUrl: string;
   focalX: number;

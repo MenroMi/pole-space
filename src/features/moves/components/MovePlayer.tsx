@@ -1,5 +1,5 @@
 'use client';
-import type { Difficulty, PoleType } from '@prisma/client';
+import type { Category, Difficulty, PoleType } from '@prisma/client';
 import { ArrowLeft } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
@@ -26,7 +26,7 @@ const DIFFICULTY_BADGE: Record<Difficulty, { className: string; style?: CSSPrope
 
 type MovePlayerProps = {
   title: string;
-  category: string;
+  category: Category;
   youtubeUrl: string;
   imageUrl: string | null;
   focalX: number;

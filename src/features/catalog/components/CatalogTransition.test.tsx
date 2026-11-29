@@ -25,7 +25,7 @@ const baseMove = {
   title: 'Spin',
   description: null,
   difficulty: 'BEGINNER' as const,
-  category: 'SPINS',
+  category: 'SPINS' as const,
   poleTypes: [] as [],
   youtubeUrl: '',
   imageUrl: null,
