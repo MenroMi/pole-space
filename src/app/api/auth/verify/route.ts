@@ -2,15 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { deleteVerificationToken } from '@/features/auth/lib/tokens';
 import { defaultLocale } from '@/i18n/routing';
+import { getClientIp } from '@/shared/lib/client-ip';
 import { prisma } from '@/shared/lib/prisma';
 import { verifyRatelimit } from '@/shared/lib/ratelimit';
 
 export async function GET(req: NextRequest) {
-  const ip =
-    req.headers.get('x-forwarded-for')?.split(',')[0].trim() ??
-    process.env.RATELIMIT_FALLBACK_IP ??
-    '';
-  const limit = await verifyRatelimit.limit(ip);
+  const limit = await verifyRatelimit.limit(getClientIp(req.headers));
   if (limit.unavailable) {
     return NextResponse.redirect(
       new URL(`/${defaultLocale}/verify-email?error=unavailable`, req.url),

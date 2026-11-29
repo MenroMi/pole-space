@@ -1,13 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { getClientIp } from '@/shared/lib/client-ip';
 import { geocodeRatelimit } from '@/shared/lib/ratelimit';
 
 export async function GET(request: NextRequest) {
-  const ip =
-    request.headers.get('x-forwarded-for')?.split(',')[0].trim() ??
-    process.env.RATELIMIT_FALLBACK_IP ??
-    '';
-  const { success } = await geocodeRatelimit.limit(ip);
+  const { success } = await geocodeRatelimit.limit(getClientIp(request.headers));
   if (!success) {
     return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
   }
