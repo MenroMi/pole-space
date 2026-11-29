@@ -18,6 +18,7 @@ vi.mock('@/features/moves/components/RelatedMoves', () => ({
 
 import { auth } from '@/shared/lib/auth';
 import { getMoveByIdAction, getRelatedMovesAction } from '@/features/moves';
+import * as pageModule from './page';
 import MoveDetailPage, { generateMetadata } from './page';
 
 const mockAuth = auth as ReturnType<typeof vi.fn>;
@@ -52,6 +53,12 @@ beforeEach(() => {
 });
 
 describe('MoveDetailPage', () => {
+  // A static route with no moves at build time 500s on first visit, because the page reads the session.
+  it('renders per request instead of being statically generated', () => {
+    expect(pageModule.dynamic).toBe('force-dynamic');
+    expect('generateStaticParams' in pageModule).toBe(false);
+  });
+
   it('calls notFound when move does not exist', async () => {
     mockGetMove.mockResolvedValue(null);
     await MoveDetailPage({ params: Promise.resolve({ id: 'bad-id', locale: 'pl' }) });

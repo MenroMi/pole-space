@@ -8,16 +8,10 @@ import RelatedMoves from '@/features/moves/components/RelatedMoves';
 import { extractVideoId } from '@/features/moves/lib/youtube';
 import type { Locale } from '@/i18n/routing';
 import { auth } from '@/shared/lib/auth';
-import { prisma } from '@/shared/lib/prisma';
 
-export async function generateStaticParams() {
-  try {
-    const moves = await prisma.move.findMany({ select: { id: true }, take: 1000 });
-    return moves.map((m) => ({ id: m.id }));
-  } catch {
-    return [];
-  }
-}
+// The page reads the session (cookies), so it must render per request. Without this, a build
+// with no moves marks the route static and the first visit to any move fails with a 500.
+export const dynamic = 'force-dynamic';
 
 const getMove = cache(getMoveByIdAction);
 
