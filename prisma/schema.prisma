@@ -121,8 +121,8 @@ model UserProgress {
   moveId String
   status LearnStatus @default(WANT_TO_LEARN)
 
-  user User @relation(fields: [userId], references: [id])
-  move Move @relation(fields: [moveId], references: [id])
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  move Move @relation(fields: [moveId], references: [id], onDelete: Cascade)
 
   @@unique([userId, moveId])
 }
