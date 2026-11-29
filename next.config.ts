@@ -39,7 +39,8 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     serverActions: {
-      bodySizeLimit: '5mb',
+      // Uploads allow 5 MB files; the extra 1 MB covers multipart encoding and other form fields.
+      bodySizeLimit: '6mb',
     },
   },
   turbopack: {
