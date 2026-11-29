@@ -5,6 +5,7 @@ import { getResendCooldownRemaining } from '@/features/auth/lib/cooldown';
 import { redirect, Link } from '@/i18n/navigation';
 import { checkedLocale } from '@/i18n/routing';
 import type { Locale } from '@/i18n/routing';
+import { normalizeEmail } from '@/shared/lib/normalize-email';
 import { prisma } from '@/shared/lib/prisma';
 
 import { ExpiredEmailForm } from './ExpiredEmailForm';
@@ -61,7 +62,8 @@ async function requireUnverifiedUser(email: string | undefined, locale: Locale):
 }
 
 export default async function VerifyEmailPage({ searchParams }: Props) {
-  const { sent, error, email } = await searchParams;
+  const { sent, error, email: rawEmail } = await searchParams;
+  const email = rawEmail ? normalizeEmail(rawEmail) : undefined;
   const locale = checkedLocale(await getLocale());
   const t = await getTranslations('auth.verifyEmail');
 

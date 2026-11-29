@@ -63,3 +63,6 @@ export const signupRatelimit = makeRatelimit(5, '1 h', 'rl:signup', AUTH);
 export const resendRatelimit = makeRatelimit(5, '1 h', 'rl:resend', AUTH);
 export const forgotPasswordRatelimit = makeRatelimit(5, '1 h', 'rl:forgotpw', AUTH);
 export const verifyRatelimit = makeRatelimit(10, '15 m', 'rl:verify', AUTH);
+export const resetPasswordRatelimit = makeRatelimit(10, '15 m', 'rl:resetpw', AUTH);
+// The verify-email page polls this every 5 s, so the budget only has to stop bulk lookups.
+export const emailStatusRatelimit = makeRatelimit(30, '1 m', 'rl:emailstatus', AUTH);

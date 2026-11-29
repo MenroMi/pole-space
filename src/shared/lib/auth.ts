@@ -6,7 +6,9 @@ import Facebook from 'next-auth/providers/facebook';
 import Google from 'next-auth/providers/google';
 
 import { authBaseConfig } from './auth.config';
-import { SERVICE_UNAVAILABLE } from './error-codes';
+import { SERVICE_UNAVAILABLE, TOO_MANY_REQUESTS } from './error-codes';
+import { normalizeEmail } from './normalize-email';
+import { getOAuthPicture } from './oauth-picture';
 import { prisma } from './prisma';
 import { signinRatelimit } from './ratelimit';
 
@@ -39,13 +41,12 @@ export const authConfig = {
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) return null;
 
-        const limit = await signinRatelimit.limit(credentials.email as string);
+        const email = normalizeEmail(credentials.email as string);
+        const limit = await signinRatelimit.limit(email);
         if (limit.unavailable) throw new Error(SERVICE_UNAVAILABLE);
-        if (!limit.success) throw new Error('Too many login attempts. Please try again later.');
+        if (!limit.success) throw new Error(TOO_MANY_REQUESTS);
 
-        const user = await prisma.user.findUnique({
-          where: { email: credentials.email as string },
-        });
+        const user = await prisma.user.findUnique({ where: { email } });
 
         if (!user) throw new Error("We couldn't find your account. Try signing up.");
         if (user.blockedAt) throw new Error('AccountBlocked');
@@ -72,13 +73,7 @@ export const authConfig = {
             if (!existing.firstName && profile?.name) {
               updates.firstName = profile.name;
             }
-            const rawPicture = (profile as { picture?: unknown } | undefined)?.picture;
-            const picture =
-              typeof rawPicture === 'string'
-                ? rawPicture
-                : rawPicture !== null && typeof rawPicture === 'object' && 'data' in rawPicture
-                  ? (rawPicture as { data?: { url?: string } }).data?.url
-                  : undefined;
+            const picture = getOAuthPicture(profile);
             if (picture && !existing.image) updates.image = picture;
             if (Object.keys(updates).length > 0) {
               await prisma.user.update({ where: { email: user.email }, data: updates });

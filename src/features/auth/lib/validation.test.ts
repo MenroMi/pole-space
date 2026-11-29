@@ -127,3 +127,17 @@ describe('signupSchema', () => {
     });
   });
 });
+
+describe('email normalization', () => {
+  it('trims and lowercases the email in login and signup', () => {
+    const login = loginSchema.parse({ email: '  Anna@Example.COM ', password: 'x' });
+    expect(login.email).toBe('anna@example.com');
+    const signup = signupSchema.parse({
+      firstName: 'Anna',
+      lastName: 'K',
+      email: ' Anna@Example.COM',
+      password: 'Password1!',
+    });
+    expect(signup.email).toBe('anna@example.com');
+  });
+});
