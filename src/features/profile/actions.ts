@@ -6,7 +6,7 @@ import { z } from 'zod';
 
 import { applyPasswordComplexity } from '@/features/auth/lib/validation';
 import { redirect } from '@/i18n/navigation';
-import { checkedLocale } from '@/i18n/routing';
+import { checkedLocale, locales } from '@/i18n/routing';
 import { auth } from '@/shared/lib/auth';
 import { cloudinary } from '@/shared/lib/cloudinary';
 import { localizeMove, localizeTag } from '@/shared/lib/localize';
@@ -14,7 +14,7 @@ import { prisma } from '@/shared/lib/prisma';
 import { getActiveSessionUser } from '@/shared/lib/session-user';
 import type { LearnStatus } from '@/shared/types';
 
-import { computeNewStreak } from './lib/streak';
+import { computeNewStreak, localDateIn } from './lib/streak';
 import { profileSchema } from './lib/validation';
 import type { FavouriteWithMove, ProgressWithMove } from './types';
 
@@ -26,6 +26,11 @@ async function requireAuth() {
     return redirect({ href: '/catalog', locale: checkedLocale(await getLocale()) });
   }
   return user.id;
+}
+
+// Pages live under `/[locale]/…`, so an unprefixed path like `/profile` matches nothing.
+function revalidateLocalized(path: string) {
+  for (const locale of locales) revalidatePath(`/${locale}${path}`);
 }
 
 const changePasswordSchema = z.object({
@@ -52,18 +57,18 @@ export async function updateProgressAction(moveId: string, status: LearnStatus) 
     create: { userId, moveId, status },
     update: { status },
   });
-  revalidatePath('/profile');
-  revalidatePath('/profile/progress');
-  revalidatePath('/moves/' + moveId);
+  revalidateLocalized('/profile');
+  revalidateLocalized('/profile/progress');
+  revalidateLocalized('/moves/' + moveId);
   return result;
 }
 
 export async function removeProgressAction(moveId: string) {
   const userId = await requireAuth();
   await prisma.userProgress.deleteMany({ where: { userId, moveId } });
-  revalidatePath('/profile');
-  revalidatePath('/profile/progress');
-  revalidatePath('/moves/' + moveId);
+  revalidateLocalized('/profile');
+  revalidateLocalized('/profile/progress');
+  revalidateLocalized('/moves/' + moveId);
 }
 
 export async function updateProfileAction(data: {
@@ -147,9 +152,9 @@ export async function addFavouriteAction(moveId: string) {
     create: { userId, moveId },
     update: {},
   });
-  revalidatePath('/profile/favourite-moves');
-  revalidatePath('/profile');
-  revalidatePath('/moves/' + moveId);
+  revalidateLocalized('/profile/favourite-moves');
+  revalidateLocalized('/profile');
+  revalidateLocalized('/moves/' + moveId);
   return { success: true as const };
 }
 
@@ -158,9 +163,9 @@ export async function removeFavouriteAction(moveId: string) {
   await prisma.userFavourite.deleteMany({
     where: { userId, moveId },
   });
-  revalidatePath('/profile/favourite-moves');
-  revalidatePath('/profile');
-  revalidatePath('/moves/' + moveId);
+  revalidateLocalized('/profile/favourite-moves');
+  revalidateLocalized('/profile');
+  revalidateLocalized('/moves/' + moveId);
   return { success: true as const };
 }
 
@@ -279,14 +284,16 @@ export async function getProfileOverviewAction() {
   };
 }
 
-export async function recordStreakActivityAction(today: string, timezone: string): Promise<void> {
+// The day comes from server time in the client's zone, so a crafted call can't pick tomorrow's date.
+export async function recordStreakActivityAction(timezone: string): Promise<void> {
   try {
     // silent no-op (not requireAuth) — this fire-and-forget action must never throw
     const session = await auth();
     const userId = session?.user?.id;
     if (!userId) return;
 
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) return;
+    const today = localDateIn(timezone);
+    if (!today) return;
 
     const user = await prisma.user.findUnique({
       where: { id: userId },
@@ -321,7 +328,7 @@ export async function recordStreakActivityAction(today: string, timezone: string
     });
 
     if (update.shouldUpdate) {
-      revalidatePath('/profile');
+      revalidateLocalized('/profile');
     }
   } catch (err) {
     console.error('[streak] activity record failed:', err);

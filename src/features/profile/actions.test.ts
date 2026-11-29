@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/i18n/navigation', () => ({
@@ -187,9 +187,12 @@ describe('updateProgressAction', () => {
     mockAuth.mockResolvedValue(session);
     mockUpsert.mockResolvedValue({ id: 'progress-1' });
     await updateProgressAction('move-1', 'IN_PROGRESS');
-    expect(mockRevalidatePath).toHaveBeenCalledWith('/profile');
-    expect(mockRevalidatePath).toHaveBeenCalledWith('/moves/move-1');
-    expect(mockRevalidatePath).toHaveBeenCalledWith('/profile/progress');
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/pl/profile');
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/en/profile');
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/pl/moves/move-1');
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/en/moves/move-1');
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/pl/profile/progress');
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/en/profile/progress');
   });
 });
 
@@ -211,9 +214,12 @@ describe('removeProgressAction', () => {
   it('revalidates /profile, /profile/progress, and /moves/[id]', async () => {
     mockAuth.mockResolvedValue(session);
     await removeProgressAction('move-1');
-    expect(mockRevalidatePath).toHaveBeenCalledWith('/profile');
-    expect(mockRevalidatePath).toHaveBeenCalledWith('/moves/move-1');
-    expect(mockRevalidatePath).toHaveBeenCalledWith('/profile/progress');
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/pl/profile');
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/en/profile');
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/pl/moves/move-1');
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/en/moves/move-1');
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/pl/profile/progress');
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/en/profile/progress');
   });
 });
 
@@ -392,9 +398,12 @@ describe('addFavouriteAction', () => {
       create: { userId: 'user-123', moveId: 'move-1' },
       update: {},
     });
-    expect(mockRevalidatePath).toHaveBeenCalledWith('/profile/favourite-moves');
-    expect(mockRevalidatePath).toHaveBeenCalledWith('/profile');
-    expect(mockRevalidatePath).toHaveBeenCalledWith('/moves/move-1');
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/pl/profile/favourite-moves');
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/en/profile/favourite-moves');
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/pl/profile');
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/en/profile');
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/pl/moves/move-1');
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/en/moves/move-1');
     expect(result).toEqual({ success: true });
   });
 });
@@ -412,9 +421,12 @@ describe('removeFavouriteAction', () => {
     expect(mockFavouriteDeleteMany).toHaveBeenCalledWith({
       where: { userId: 'user-123', moveId: 'move-1' },
     });
-    expect(mockRevalidatePath).toHaveBeenCalledWith('/profile/favourite-moves');
-    expect(mockRevalidatePath).toHaveBeenCalledWith('/profile');
-    expect(mockRevalidatePath).toHaveBeenCalledWith('/moves/move-1');
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/pl/profile/favourite-moves');
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/en/profile/favourite-moves');
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/pl/profile');
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/en/profile');
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/pl/moves/move-1');
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/en/moves/move-1');
     expect(result).toEqual({ success: true });
   });
 });
@@ -598,23 +610,29 @@ describe('recordStreakActivityAction', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.spyOn(console, 'error').mockImplementation(() => {});
+    // Noon UTC is 2026-05-29 in every zone the tests use (Warsaw, Los Angeles, UTC).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-05-29T12:00:00Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('does nothing when session is unauthenticated', async () => {
     mockAuth.mockResolvedValue(null);
-    await recordStreakActivityAction('2026-05-29', 'UTC');
+    await recordStreakActivityAction('UTC');
     expect(prisma.user.update).not.toHaveBeenCalled();
   });
-  it('does nothing for invalid date format', async () => {
+  it('does nothing for an unknown time zone', async () => {
     vi.mocked(auth).mockResolvedValue({ user: { id: 'u1' } } as never);
-    await recordStreakActivityAction('2026/05/29', 'UTC');
+    await recordStreakActivityAction('Not/AZone');
     expect(prisma.user.findUnique).not.toHaveBeenCalled();
     expect(prisma.user.update).not.toHaveBeenCalled();
   });
   it('does nothing when user row not found', async () => {
     vi.mocked(auth).mockResolvedValue({ user: { id: 'u1' } } as never);
     vi.mocked(prisma.user.findUnique).mockResolvedValue(null);
-    await recordStreakActivityAction('2026-05-29', 'UTC');
+    await recordStreakActivityAction('UTC');
     expect(prisma.user.update).not.toHaveBeenCalled();
   });
   it('does nothing when user is blocked', async () => {
@@ -626,7 +644,7 @@ describe('recordStreakActivityAction', () => {
       timezone: null,
       blockedAt: new Date(),
     } as never);
-    await recordStreakActivityAction('2026-05-29', 'UTC');
+    await recordStreakActivityAction('UTC');
     expect(prisma.user.update).not.toHaveBeenCalled();
   });
   it('initialises streak for first-visit user (lastActiveDate=null)', async () => {
@@ -638,7 +656,7 @@ describe('recordStreakActivityAction', () => {
       timezone: null,
     } as never);
     vi.mocked(prisma.user.update).mockResolvedValue({} as never);
-    await recordStreakActivityAction('2026-05-29', 'Europe/Warsaw');
+    await recordStreakActivityAction('Europe/Warsaw');
     expect(prisma.user.update).toHaveBeenCalledWith({
       where: { id: 'u1' },
       data: {
@@ -657,7 +675,7 @@ describe('recordStreakActivityAction', () => {
       longestStreak: 10,
       timezone: 'Europe/Warsaw',
     } as never);
-    await recordStreakActivityAction('2026-05-29', 'Europe/Warsaw');
+    await recordStreakActivityAction('Europe/Warsaw');
     expect(prisma.user.update).not.toHaveBeenCalled();
   });
   it('updates timezone only when same day but tz changed', async () => {
@@ -669,7 +687,7 @@ describe('recordStreakActivityAction', () => {
       timezone: 'Europe/Warsaw',
     } as never);
     vi.mocked(prisma.user.update).mockResolvedValue({} as never);
-    await recordStreakActivityAction('2026-05-29', 'America/Los_Angeles');
+    await recordStreakActivityAction('America/Los_Angeles');
     expect(prisma.user.update).toHaveBeenCalledWith({
       where: { id: 'u1' },
       data: {
@@ -690,7 +708,7 @@ describe('recordStreakActivityAction', () => {
       timezone: 'Europe/Warsaw',
     } as never);
     vi.mocked(prisma.user.update).mockResolvedValue({} as never);
-    await recordStreakActivityAction('2026-05-29', 'Europe/Warsaw');
+    await recordStreakActivityAction('Europe/Warsaw');
     expect(prisma.user.update).toHaveBeenCalledWith({
       where: { id: 'u1' },
       data: {
@@ -710,7 +728,7 @@ describe('recordStreakActivityAction', () => {
       timezone: 'Europe/Warsaw',
     } as never);
     vi.mocked(prisma.user.update).mockResolvedValue({} as never);
-    await recordStreakActivityAction('2026-05-29', 'Europe/Warsaw');
+    await recordStreakActivityAction('Europe/Warsaw');
     expect(prisma.user.update).toHaveBeenCalledWith({
       where: { id: 'u1' },
       data: {
@@ -730,10 +748,26 @@ describe('recordStreakActivityAction', () => {
       timezone: null,
     } as never);
     vi.mocked(prisma.user.update).mockRejectedValue(new Error('DB down'));
-    await expect(
-      recordStreakActivityAction('2026-05-29', 'Europe/Warsaw'),
-    ).resolves.toBeUndefined();
+    await expect(recordStreakActivityAction('Europe/Warsaw')).resolves.toBeUndefined();
     expect(console.error).toHaveBeenCalled();
+  });
+  it("uses the client's zone for the day boundary", async () => {
+    // 2026-05-29T23:30Z is already May 30 in Warsaw.
+    vi.setSystemTime(new Date('2026-05-29T23:30:00Z'));
+    vi.mocked(auth).mockResolvedValue({ user: { id: 'u1' } } as never);
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      lastActiveDate: '2026-05-29',
+      currentStreak: 5,
+      longestStreak: 10,
+      timezone: 'Europe/Warsaw',
+    } as never);
+    vi.mocked(prisma.user.update).mockResolvedValue({} as never);
+    await recordStreakActivityAction('Europe/Warsaw');
+    expect(prisma.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ lastActiveDate: '2026-05-30', currentStreak: 6 }),
+      }),
+    );
   });
   it('calls revalidatePath only on real streak change', async () => {
     vi.mocked(auth).mockResolvedValue({ user: { id: 'u1' } } as never);
@@ -744,7 +778,8 @@ describe('recordStreakActivityAction', () => {
       timezone: 'Europe/Warsaw',
     } as never);
     vi.mocked(prisma.user.update).mockResolvedValue({} as never);
-    await recordStreakActivityAction('2026-05-29', 'Europe/Warsaw');
-    expect(revalidatePath).toHaveBeenCalledWith('/profile');
+    await recordStreakActivityAction('Europe/Warsaw');
+    expect(revalidatePath).toHaveBeenCalledWith('/pl/profile');
+    expect(revalidatePath).toHaveBeenCalledWith('/en/profile');
   });
 });
