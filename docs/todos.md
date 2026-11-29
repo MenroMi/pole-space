@@ -11,7 +11,7 @@ Work top-down, one task at a time. Size: XS < S < M. 👤 = manual (dashboard), 
 - [x] **3. Re-check `role` / `blockedAt` from DB** ✅ branch `fix+auth-db-checks` — shared `getActiveSessionUser()` (`src/shared/lib/session-user.ts`) used by `requireAdmin`, `requireAuth`, admin + profile layouts; streak skips blocked users. Was: — `requireAdmin()` (`src/features/admin/actions.ts`) trusts JWT `role` (demoted admin keeps admin access); `requireAuth()` (`src/features/profile/actions.ts`) ignores `blockedAt`. Closes "Session revocation" below. — S
 - [x] **4. Rate limiter must not take auth down when Redis is unavailable** ✅ branch `fix/rate-limiter-should-work-when-redis-is-not-available` — on a Redis error auth limiters (sign-in, sign-up, resend, verify, forgot-password) **fail closed** with `ServiceUnavailable` → users see «temporarily unavailable, contact support@pole-space.com» instead of a 500 or a false «check your inbox»; geocode fails open. Missing env: everything allowed + one `console.error` at server start in production (`src/instrumentation.ts`), no crash. 👤 Upstash DB recreate still pending. Was: Upstash free DB deleted for inactivity while `UPSTASH_REDIS_REST_*` stayed set → `limit()` throws → 500 digest. — S
 - [x] **5. `UserProgress` relations without `onDelete: Cascade`** ✅ branch `fix/user-progress-cascade` — both FKs now `ON DELETE CASCADE` (migration `20261126000000_cascade_user_progress`), same as `UserFavourite`; deleting a user or move drops its progress rows. Was: `deleteUserAction` / `deleteMoveAction` failed with P2003 when progress rows existed (`ON DELETE RESTRICT` from baseline). — S
-- [ ] **6. Move detail `DYNAMIC_SERVER_USAGE`** — see Known Bugs below. — S/M
+- [x] **6. Move detail `DYNAMIC_SERVER_USAGE`** ✅ branch `feat/dynamic-poses-with-500-error` — `export const dynamic = 'force-dynamic'`, `generateStaticParams` removed; reproduced (empty params → route `●` → 500 `DYNAMIC_SERVER_USAGE`) and verified (route `ƒ` → 200). See Known Bugs below. — S
 
 ### P1 — important
 
@@ -68,16 +68,12 @@ Three independent pieces, each squashed into one commit on the shared
 
 ## ⚠️ Known Bugs — High Priority
 
-### Move detail page: `auth()` in a static route → `DYNAMIC_SERVER_USAGE` 500 on on-demand render (2026-05-30)
+### ~~Move detail page: `auth()` in a static route → `DYNAMIC_SERVER_USAGE` 500~~ ✅ Resolved (2026-11-29, priority task 6)
 
-- **Priority: IMPORTANT.** Discovered on the dev environment (empty DB at build time → every move rendered on-demand → 500). Latent on prod too: any move added **after** a build (e.g. via admin, before a redeploy) will 500 when first requested.
-- **File:** `src/app/[locale]/(main)/moves/[id]/page.tsx`.
-- **Root cause:** the page declares `generateStaticParams` (line ~13, statically generated) but calls `const session = await auth()` (line ~55) during render. `auth()` reads cookies = dynamic. At build (no request) `auth()` returns null, so pre-rendered pages are fine — that's why prod "works" for moves present at build time. But on-demand ISR generation runs in a request context, so `auth()` throws `DYNAMIC_SERVER_USAGE` → 500.
-- **Current workaround:** redeploy after seeding so `generateStaticParams` pre-renders all existing moves (does not fix newly-added moves).
-- **Proper fix (pick one):**
-  - **Clean (preferred):** remove `auth()` from the page; keep it static; fetch user-specific `currentProgress` / `isFavourited` client-side in the already-client `MoveProgressPicker` / favourite button (preserves SEO/ISR).
-  - **Quick:** add `export const dynamic = 'force-dynamic'` to the move page — renders per-request, `auth()` becomes legal, newly-added moves work immediately (loses static/ISR caching; acceptable at current scale).
-- Add a regression test that an on-demand render of a move not in the build manifest returns 200.
+- **Cause:** `src/app/[locale]/(main)/moves/[id]/page.tsx` had `generateStaticParams` and called `auth()` (reads cookies). With moves in the DB at build, Next saw the dynamic read and marked the route `ƒ`, so prod worked. With an empty DB (dev, fresh environments) nothing was prerendered, the route stayed `●`, and the first visit threw `Page changed from static to dynamic at runtime` → 500.
+- **Fix:** `export const dynamic = 'force-dynamic'`, `generateStaticParams` removed. Regression test in `page.test.tsx`.
+- **Follow-up (optional, perf):** make the page static again by loading `currentProgress` / `isFavourited` client-side. Not a bug: almost every route is `ƒ` today anyway.
+- **Side note:** a missing move returns the not-found page (`noindex`) with HTTP 200, because `loading.tsx` starts streaming before `notFound()`. Pre-existing.
 
 ## ~~Error Boundaries (feat/error-boundaries)~~ ✅ Done — смерджено в main
 
