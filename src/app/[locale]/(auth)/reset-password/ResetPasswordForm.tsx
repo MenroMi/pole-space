@@ -1,7 +1,7 @@
 'use client';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslations } from 'next-intl';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -9,10 +9,11 @@ import { resetPasswordAction } from '@/features/auth/actions';
 import { applyPasswordComplexity } from '@/features/auth/lib/validation';
 import { Link } from '@/i18n/navigation';
 import { PasswordInput } from '@/shared/components/PasswordInput';
+import { SERVICE_UNAVAILABLE, TOO_MANY_REQUESTS } from '@/shared/lib/error-codes';
 
 export default function ResetPasswordForm({ token }: { token: string }) {
   const t = useTranslations('auth.resetPassword');
-  const [actionError, setActionError] = useState<'expired' | 'invalid' | null>(null);
+  const te = useTranslations('auth.errors');
 
   const schema = useMemo(
     () =>
@@ -37,14 +38,22 @@ export default function ResetPasswordForm({ token }: { token: string }) {
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<FormData>({ resolver: zodResolver(schema) });
 
   const onSubmit = async (data: FormData) => {
-    setActionError(null);
     const result = await resetPasswordAction(token, data.password);
-    if (result?.error) {
-      setActionError(result.error as 'expired' | 'invalid');
+    if (!result?.error) return;
+    // Only a bad or expired token needs the "request a new link" CTA.
+    if (result.error === SERVICE_UNAVAILABLE) {
+      setError('root', { type: 'service', message: te('serviceUnavailable') });
+    } else if (result.error === TOO_MANY_REQUESTS) {
+      setError('root', { type: 'service', message: te('tooManyRequests') });
+    } else if (result.error === 'expired' || result.error === 'invalid') {
+      setError('root', { type: 'token', message: t('invalidToken') });
+    } else {
+      setError('root', { type: 'service', message: te('generic') });
     }
   };
 
@@ -110,12 +119,17 @@ export default function ResetPasswordForm({ token }: { token: string }) {
           </div>
         </div>
 
-        {actionError && (
+        {errors.root && (
           <p role="alert" className="text-sm text-red-400">
-            {t('invalidToken')}{' '}
-            <Link href="/forgot-password" className="underline hover:text-red-300">
-              {t('requestNewLink')}
-            </Link>
+            {errors.root.message}
+            {errors.root.type === 'token' && (
+              <>
+                {' '}
+                <Link href="/forgot-password" className="underline hover:text-red-300">
+                  {t('requestNewLink')}
+                </Link>
+              </>
+            )}
           </p>
         )}
 
