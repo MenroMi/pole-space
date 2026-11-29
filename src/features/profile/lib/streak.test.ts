@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { computeNewStreak } from './streak';
+import { computeNewStreak, localDateIn } from './streak';
 
 describe('computeNewStreak', () => {
   it('treats null lastActiveDate as fresh start (current=1, longest=max)', () => {
@@ -108,5 +108,18 @@ describe('computeNewStreak', () => {
     expect(() => computeNewStreak('not-a-date', '2026-05-29', 5, 10)).toThrow(
       'Invalid date format',
     );
+  });
+});
+
+describe('localDateIn', () => {
+  const instant = new Date('2026-05-29T23:30:00Z');
+
+  it('formats the date in the given zone', () => {
+    expect(localDateIn('UTC', instant)).toBe('2026-05-29');
+    expect(localDateIn('Europe/Warsaw', instant)).toBe('2026-05-30');
+  });
+
+  it('returns null for an unknown zone', () => {
+    expect(localDateIn('Not/AZone', instant)).toBeNull();
   });
 });

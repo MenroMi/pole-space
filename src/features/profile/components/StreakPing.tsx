@@ -13,9 +13,7 @@ export default function StreakPing() {
     if (status !== 'authenticated') return;
 
     function ping() {
-      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      const today = new Date().toLocaleDateString('en-CA');
-      void recordStreakActivityAction(today, tz);
+      void recordStreakActivityAction(Intl.DateTimeFormat().resolvedOptions().timeZone);
     }
 
     ping();

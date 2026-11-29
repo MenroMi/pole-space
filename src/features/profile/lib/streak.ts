@@ -57,3 +57,12 @@ export function computeNewStreak(
   const newLongest = Math.max(longestStreak, newCurrent);
   return { shouldUpdate: true, newCurrentStreak: newCurrent, newLongestStreak: newLongest };
 }
+
+/** Today's date (YYYY-MM-DD) in an IANA time zone, or null if the zone is unknown. */
+export function localDateIn(timezone: string, now: Date = new Date()): string | null {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(now);
+  } catch {
+    return null;
+  }
+}
