@@ -66,3 +66,21 @@ export function localDateIn(timezone: string, now: Date = new Date()): string | 
     return null;
   }
 }
+
+/**
+ * Picks the day and zone for a streak ping. A new zone is adopted only when it gives the same date as the
+ * stored one, so hopping between zones can't skip ahead or fill in a missed day.
+ */
+export function resolveStreakDay(
+  requestedZone: string,
+  storedZone: string | null,
+  now: Date = new Date(),
+): { today: string; timezone: string } | null {
+  const requestedDay = localDateIn(requestedZone, now);
+  if (!requestedDay) return null;
+  const storedDay = storedZone ? localDateIn(storedZone, now) : null;
+  if (!storedDay || storedDay === requestedDay) {
+    return { today: requestedDay, timezone: requestedZone };
+  }
+  return { today: storedDay, timezone: storedZone! };
+}

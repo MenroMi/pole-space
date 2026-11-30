@@ -149,7 +149,7 @@ Original report (2026-05-30):
 - Symptom-level note: after the Header DB-source fix, a valid session with a missing DB row also makes `UserMenu` render the logged-out menu — cosmetic, the real issue is access not being revoked.
 - Proper fix (later): a per-request DB check (in `src/proxy.ts` or a shared guard) that the user exists and `blockedAt == null` — trades the DB-free JWT benefit for immediate revocation. Same class as the Day Streak hardening item above.
 
-### ~~Day Streak — client-trusted day boundary~~ ✅ Resolved (2026-11-29, task 12) — server derives the day from the client's IANA zone; the zone itself can still be chosen by the client (±1 day at most).
+### ~~Day Streak — client-trusted day boundary~~ ✅ Resolved (2026-11-29, task 12) — server derives the day from the client's IANA zone, and a new zone is adopted only when it gives the same date as the stored one (`resolveStreakDay`), so zone hopping can't skip ahead or bridge a missed day.
 
 _Original note (2026-05-30):_
 

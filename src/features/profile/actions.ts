@@ -14,7 +14,7 @@ import { prisma } from '@/shared/lib/prisma';
 import { getActiveSessionUser } from '@/shared/lib/session-user';
 import type { LearnStatus } from '@/shared/types';
 
-import { computeNewStreak, localDateIn } from './lib/streak';
+import { computeNewStreak, resolveStreakDay } from './lib/streak';
 import { profileSchema } from './lib/validation';
 import type { FavouriteWithMove, ProgressWithMove } from './types';
 
@@ -284,16 +284,13 @@ export async function getProfileOverviewAction() {
   };
 }
 
-// The day comes from server time in the client's zone, so a crafted call can't pick tomorrow's date.
+// The day comes from server time; the client only names its zone, and zone changes can't shift the day.
 export async function recordStreakActivityAction(timezone: string): Promise<void> {
   try {
     // silent no-op (not requireAuth) — this fire-and-forget action must never throw
     const session = await auth();
     const userId = session?.user?.id;
     if (!userId) return;
-
-    const today = localDateIn(timezone);
-    if (!today) return;
 
     const user = await prisma.user.findUnique({
       where: { id: userId },
@@ -307,6 +304,10 @@ export async function recordStreakActivityAction(timezone: string): Promise<void
     });
     if (!user || user.blockedAt) return;
 
+    const day = resolveStreakDay(timezone, user.timezone);
+    if (!day) return;
+    const { today } = day;
+
     const update = computeNewStreak(
       user.lastActiveDate,
       today,
@@ -314,7 +315,7 @@ export async function recordStreakActivityAction(timezone: string): Promise<void
       user.longestStreak,
     );
 
-    const tzChanged = user.timezone !== timezone;
+    const tzChanged = user.timezone !== day.timezone;
     if (!update.shouldUpdate && !tzChanged) return;
 
     await prisma.user.update({
@@ -323,7 +324,7 @@ export async function recordStreakActivityAction(timezone: string): Promise<void
         lastActiveDate: update.shouldUpdate ? today : user.lastActiveDate,
         currentStreak: update.newCurrentStreak,
         longestStreak: update.newLongestStreak,
-        timezone,
+        timezone: day.timezone,
       },
     });
 

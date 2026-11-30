@@ -625,8 +625,13 @@ describe('recordStreakActivityAction', () => {
   });
   it('does nothing for an unknown time zone', async () => {
     vi.mocked(auth).mockResolvedValue({ user: { id: 'u1' } } as never);
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      lastActiveDate: '2026-05-28',
+      currentStreak: 5,
+      longestStreak: 10,
+      timezone: 'Europe/Warsaw',
+    } as never);
     await recordStreakActivityAction('Not/AZone');
-    expect(prisma.user.findUnique).not.toHaveBeenCalled();
     expect(prisma.user.update).not.toHaveBeenCalled();
   });
   it('does nothing when user row not found', async () => {
@@ -768,6 +773,41 @@ describe('recordStreakActivityAction', () => {
         data: expect.objectContaining({ lastActiveDate: '2026-05-30', currentStreak: 6 }),
       }),
     );
+  });
+  it('ignores a zone switch that would move the day forward', async () => {
+    // 2026-05-29T11:00Z: Warsaw is May 29, Kiritimati (UTC+14) is already May 30.
+    vi.setSystemTime(new Date('2026-05-29T11:00:00Z'));
+    vi.mocked(auth).mockResolvedValue({ user: { id: 'u1' } } as never);
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      lastActiveDate: '2026-05-29',
+      currentStreak: 5,
+      longestStreak: 10,
+      timezone: 'Europe/Warsaw',
+    } as never);
+    await recordStreakActivityAction('Pacific/Kiritimati');
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+  it('ignores a zone switch that would fill in a missed day', async () => {
+    // 2026-05-29T11:00Z: Warsaw is May 29, Etc/GMT+12 (UTC-12) is still May 28.
+    vi.setSystemTime(new Date('2026-05-29T11:00:00Z'));
+    vi.mocked(auth).mockResolvedValue({ user: { id: 'u1' } } as never);
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      lastActiveDate: '2026-05-27',
+      currentStreak: 5,
+      longestStreak: 10,
+      timezone: 'Europe/Warsaw',
+    } as never);
+    vi.mocked(prisma.user.update).mockResolvedValue({} as never);
+    await recordStreakActivityAction('Etc/GMT+12');
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: 'u1' },
+      data: {
+        lastActiveDate: '2026-05-29',
+        currentStreak: 1,
+        longestStreak: 10,
+        timezone: 'Europe/Warsaw',
+      },
+    });
   });
   it('calls revalidatePath only on real streak change', async () => {
     vi.mocked(auth).mockResolvedValue({ user: { id: 'u1' } } as never);
