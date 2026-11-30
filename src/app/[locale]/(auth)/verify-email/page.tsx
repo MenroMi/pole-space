@@ -12,7 +12,7 @@ import { ExpiredEmailForm } from './ExpiredEmailForm';
 import { ResendForm } from './ResendForm';
 
 type Props = {
-  searchParams: Promise<{ sent?: string; error?: string; email?: string }>;
+  searchParams: Promise<{ sent?: string; error?: string; email?: string | string[] }>;
 };
 
 function EnvelopeIcon() {
@@ -63,7 +63,8 @@ async function requireUnverifiedUser(email: string | undefined, locale: Locale):
 
 export default async function VerifyEmailPage({ searchParams }: Props) {
   const { sent, error, email: rawEmail } = await searchParams;
-  const email = rawEmail ? normalizeEmail(rawEmail) : undefined;
+  // A repeated `?email=` arrives as an array; treat it as missing rather than crash.
+  const email = typeof rawEmail === 'string' && rawEmail ? normalizeEmail(rawEmail) : undefined;
   const locale = checkedLocale(await getLocale());
   const t = await getTranslations('auth.verifyEmail');
 
