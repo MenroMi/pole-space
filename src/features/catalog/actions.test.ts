@@ -90,45 +90,20 @@ describe('getMovesAction', () => {
     );
   });
 
-  it('filters STATIC-only: hasEvery STATIC + NOT has SPIN', async () => {
-    mockFindMany.mockResolvedValue([mockMoves[0]]);
-    mockCount.mockResolvedValue(1);
-    await getMovesAction({ poleTypes: ['STATIC'] }, 'pl');
-    expect(mockFindMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          AND: expect.arrayContaining([
-            { poleTypes: { hasEvery: ['STATIC'] } },
-            { NOT: { poleTypes: { has: 'SPIN' } } },
-          ]),
-        }),
-      }),
-    );
-  });
-
-  it('filters SPIN-only: hasEvery SPIN + NOT has STATIC', async () => {
-    mockFindMany.mockResolvedValue([mockMoves[1]]);
-    mockCount.mockResolvedValue(1);
+  it('filters SPIN with hasSome, so a STATIC+SPIN move still matches', async () => {
+    mockFindMany.mockResolvedValue(mockMoves);
+    mockCount.mockResolvedValue(2);
     await getMovesAction({ poleTypes: ['SPIN'] }, 'pl');
-    expect(mockFindMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          AND: expect.arrayContaining([
-            { poleTypes: { hasEvery: ['SPIN'] } },
-            { NOT: { poleTypes: { has: 'STATIC' } } },
-          ]),
-        }),
-      }),
-    );
+    const call = mockFindMany.mock.calls[0][0] as { where: { AND: object[] } };
+    expect(call.where.AND).toEqual([{ poleTypes: { hasSome: ['SPIN'] } }]);
   });
 
-  it('filters STATIC+SPIN (universal): hasEvery both, no exclusions', async () => {
+  it('filters STATIC+SPIN with hasSome on both, no exclusions', async () => {
     mockFindMany.mockResolvedValue(mockMoves);
     mockCount.mockResolvedValue(2);
     await getMovesAction({ poleTypes: ['STATIC', 'SPIN'] }, 'pl');
     const call = mockFindMany.mock.calls[0][0] as { where: { AND: object[] } };
-    expect(call.where.AND).toContainEqual({ poleTypes: { hasEvery: ['STATIC', 'SPIN'] } });
-    expect(call.where.AND).not.toContainEqual(expect.objectContaining({ NOT: expect.anything() }));
+    expect(call.where.AND).toEqual([{ poleTypes: { hasSome: ['STATIC', 'SPIN'] } }]);
   });
 
   it('filters by difficulty with { in: [...] }', async () => {
@@ -226,7 +201,7 @@ describe('getMovesAction', () => {
     mockCount.mockResolvedValue(1);
     await getMovesAction({ poleTypes: ['STATIC'], tags: [] }, 'pl');
     const call = mockFindMany.mock.calls[0][0] as { where: { AND: object[] } };
-    expect(call.where.AND).toContainEqual({ poleTypes: { hasEvery: ['STATIC'] } });
+    expect(call.where.AND).toContainEqual({ poleTypes: { hasSome: ['STATIC'] } });
     expect(call.where.AND).not.toContainEqual(expect.objectContaining({ tags: expect.anything() }));
   });
 
@@ -235,7 +210,7 @@ describe('getMovesAction', () => {
     mockCount.mockResolvedValue(1);
     await getMovesAction({ poleTypes: ['STATIC'], tags: ['aerial'] }, 'pl');
     const call = mockFindMany.mock.calls[0][0] as { where: { AND: object[] } };
-    expect(call.where.AND).toContainEqual({ poleTypes: { hasEvery: ['STATIC'] } });
+    expect(call.where.AND).toContainEqual({ poleTypes: { hasSome: ['STATIC'] } });
     expect(call.where.AND).toContainEqual({
       tags: { some: { OR: [{ name_en: 'aerial' }, { name_pl: 'aerial' }] } },
     });
