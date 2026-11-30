@@ -11,7 +11,6 @@ import type { Locale } from '@/i18n/routing';
 import { signIn } from '@/shared/lib/auth';
 import { getClientIp } from '@/shared/lib/client-ip';
 import { SERVICE_UNAVAILABLE, TOO_MANY_REQUESTS } from '@/shared/lib/error-codes';
-import { normalizeEmail } from '@/shared/lib/normalize-email';
 import { prisma } from '@/shared/lib/prisma';
 import {
   emailStatusRatelimit,
@@ -31,7 +30,7 @@ import {
   deleteResetToken,
 } from './lib/reset-tokens';
 import { generateVerificationToken, deleteUserTokens } from './lib/tokens';
-import { applyPasswordComplexity, emailSchema, signupSchema } from './lib/validation';
+import { applyPasswordComplexity, emailSchema, loginSchema, signupSchema } from './lib/validation';
 import type { SignupFormData, LoginFormData } from './lib/validation';
 
 export async function signupAction(data: SignupFormData) {
@@ -74,12 +73,15 @@ export async function signupAction(data: SignupFormData) {
 }
 
 export async function loginAction(data: LoginFormData) {
+  // Server actions can be called with any payload, so malformed input gets the usual error, not a 500.
+  const parsed = loginSchema.safeParse(data);
+  if (!parsed.success) return { error: 'Invalid credentials' };
+  const { email, password } = parsed.data;
   const locale = checkedLocale(await getLocale());
-  const email = normalizeEmail(data.email);
   try {
     await signIn('credentials', {
       email,
-      password: data.password,
+      password,
       redirectTo: `/${locale}/catalog`,
     });
   } catch (error) {
@@ -96,9 +98,11 @@ export async function loginAction(data: LoginFormData) {
 }
 
 export async function resendVerificationAction(rawEmail: string) {
-  const email = normalizeEmail(rawEmail);
-  const limit = await resendRatelimit.limit(email);
   const locale = checkedLocale(await getLocale());
+  const parsed = emailSchema.safeParse(rawEmail);
+  if (!parsed.success) redirect(`/${locale}/verify-email?error=invalid`);
+  const email = parsed.data;
+  const limit = await resendRatelimit.limit(email);
   if (limit.unavailable) redirect(`/${locale}/verify-email?error=unavailable`);
   if (!limit.success) redirect(`/${locale}/verify-email?error=rate-limited`);
 

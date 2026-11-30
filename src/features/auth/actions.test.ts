@@ -94,6 +94,7 @@ import { sendPasswordResetEmail } from '@/features/auth/lib/reset-email';
 import { generateVerificationToken, deleteUserTokens } from '@/features/auth/lib/tokens';
 import { signIn } from '@/shared/lib/auth';
 import { prisma } from '@/shared/lib/prisma';
+import type { LoginFormData } from './lib/validation';
 
 import {
   signupAction,
@@ -217,6 +218,13 @@ describe('signupAction', () => {
 const mockSignIn = signIn as ReturnType<typeof vi.fn>;
 
 describe('loginAction', () => {
+  it('returns the generic error instead of throwing for a malformed payload', async () => {
+    const result = await loginAction({ password: 'x' } as unknown as LoginFormData);
+
+    expect(result).toEqual({ error: 'Invalid credentials' });
+    expect(mockSignIn).not.toHaveBeenCalled();
+  });
+
   it('signs in with the normalized email', async () => {
     mockSignIn.mockResolvedValue(undefined);
 
@@ -278,6 +286,15 @@ describe('loginAction', () => {
 });
 
 describe('resendVerificationAction', () => {
+  it('redirects to invalid without touching the limiter for a non-string email', async () => {
+    await expect(resendVerificationAction(42 as unknown as string)).rejects.toThrow(
+      'NEXT_REDIRECT',
+    );
+
+    expect(mockRedirect).toHaveBeenCalledWith('/pl/verify-email?error=invalid');
+    expect(mockResendLimit).not.toHaveBeenCalled();
+  });
+
   it('rate-limits, looks up and re-sends using the normalized email', async () => {
     mockFindUnique.mockResolvedValue({ id: 'u1', emailVerified: null });
     mockFindFirstToken.mockResolvedValue(null);
