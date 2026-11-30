@@ -38,7 +38,7 @@ Work top-down, one task at a time. Size: XS < S < M. 👤 = manual (dashboard), 
 - [ ] **29. `getClientIp` trusts the first `x-forwarded-for` hop** (review 2026-11-29) — fine on Vercel (it overwrites the header); behind other proxies the client picks its bucket, and a missing header puts everyone in `''`. Prefer `x-real-ip` / `@vercel/functions` `ipAddress()`, warn when absent, check the Cloudflare → Vercel dev path. — S
 - [ ] **30. Password reset doesn't revoke existing sessions** (review 2026-11-29) — JWTs (7 days) survive a reset. Add `User.passwordChangedAt`, set it in the reset transaction, reject older tokens in `getActiveSessionUser`. — S/M
 - [ ] **31. Uploads: Vercel rejects bodies over 4.5 MB** (review 2026-11-29) — UI and server allow 5 MB, so 4.5–5 MB images fail with 413 before Next. Lower the checks to ~4 MB or use signed direct uploads to Cloudinary. — S
-- [ ] **32. `LoginForm.tsx` (≈300 lines) and `SignupForm.tsx` (≈350) exceed the 200-line component rule** — move the error maps into a hook/lib file and the OAuth buttons into their own component. `MovePlayer.tsx` (≈230) is over too. Planned as a separate branch. — S
+- [ ] **32. `LoginForm.tsx` (≈300 lines) and `SignupForm.tsx` (≈350) exceed the 200-line component rule** — move the error maps into a hook/lib file and the OAuth buttons into their own component. (`MovePlayer.tsx` is back under 200 after `MoveMeta`, branch `fix/product-feedback-bugs`.) Planned as a separate branch. — S
 - [ ] **33. Auth form errors: a11y** (review 2026-11-29) — root alerts (`role="alert"`) aren't tied to the form (`aria-describedby` / `aria-errormessage`); after submit focus can drop to `<body>` because the submit button is `disabled` (use `aria-disabled` or move focus to the alert / "request a new link"); no axe tests (`vitest-axe`) for login, signup, reset in error states; check contrast of `text-red-400` and `text-red-400/80` on the auth background (WCAG 1.4.3, 4.5:1). — S
 - [ ] **34. Server actions throw 500 on non-string input** (review 2026-11-29) — `loginAction`, `resendVerificationAction` and the verify-email `?email=` array are fixed (PR #53); left: `resetPasswordAction` has no `typeof token === 'string'` check. — XS
 - [ ] **35. Small follow-up from review** (2026-11-29) — `vitest.config.ts` aliases `server-only` to `node_modules/next/dist/compiled/server-only/empty.js`, a Next-internal path that may move on upgrade. — XS
@@ -53,14 +53,14 @@ Work top-down, one task at a time. Size: XS < S < M. 👤 = manual (dashboard), 
 
 Bugs:
 
-- [ ] **16. Pole-type filter hides multi-type moves** (`src/features/catalog/actions.ts` → `buildPoleTypeConditions`) — selecting "Spin" returns only moves whose `poleTypes` are exactly `[SPIN]`: `hasEvery` + `NOT has` for every unselected type excludes a `[STATIC, SPIN]` move. Expected: match moves that have any selected type (`hasSome`). Update the existing tests that pin the exact-match behaviour. — XS
-- [ ] **17. Favourite button needs two clicks** (`src/features/moves/components/MoveFavouriteButton.tsx`) — likely `useOptimistic` falls back to the stale `isFavourited` prop after the transition, because the move page is never revalidated (see task 12: `revalidatePath` without `[locale]`). Confirm the cause first. — S
-- [ ] **18. Progress status ("Chcę się nauczyć" etc.) needs two clicks to switch** (`src/features/moves/components/MoveProgressPicker.tsx`) — same symptom; check together with task 17. — S
-- [ ] **19. Move breadcrumb links only to the catalog** (`src/features/moves/components/MoveBreadcrumb.tsx`) — the tag segment isn't a link; make it open the catalog filtered by that tag. — XS
+- [x] **16. Pole-type filter hides multi-type moves** ✅ branch `fix/product-feedback-bugs` — `hasSome` on the selected types, exclusions dropped. Was: (`src/features/catalog/actions.ts` → `buildPoleTypeConditions`) — selecting "Spin" returns only moves whose `poleTypes` are exactly `[SPIN]`: `hasEvery` + `NOT has` for every unselected type excludes a `[STATIC, SPIN]` move. Expected: match moves that have any selected type (`hasSome`). Update the existing tests that pin the exact-match behaviour. — XS
+- [x] **17. Favourite button needs two clicks** ✅ fixed by task 12 (PR #53): actions now revalidate `/{locale}/moves/{id}`; verified on dev 2026-11-30, one click adds/removes and survives a reload. Was: (`src/features/moves/components/MoveFavouriteButton.tsx`) — likely `useOptimistic` falls back to the stale `isFavourited` prop after the transition, because the move page is never revalidated (see task 12: `revalidatePath` without `[locale]`). Confirm the cause first. — S
+- [x] **18. Progress status ("Chcę się nauczyć" etc.) needs two clicks to switch** ✅ same fix and check as task 17. Was: (`src/features/moves/components/MoveProgressPicker.tsx`) — same symptom; check together with task 17. — S
+- [x] **19. Move breadcrumb links only to the catalog** ✅ branch `fix/product-feedback-bugs` — middle segment removed (`Katalog › move`): it showed the untranslated `Category` enum, and the catalog has had no category filter since PR #22 (2026-04-24). The category now shows on desktop too, next to the difficulty above the title (`MoveMeta`); category labels are English in both locales (`enums.category`, guarded by `messages.test.ts`). Was: (`src/features/moves/components/MoveBreadcrumb.tsx`) — the tag segment isn't a link; make it open the catalog filtered by that tag. — XS
 
 Content / copy (`src/i18n/messages/pl.json`, `en.json`):
 
-- [ ] **20. Catalog copy**
+- [x] **20. Catalog copy** ✅ branch `fix/product-feedback-bugs` — catalog keys only; the profile (`searchMovesPlaceholder`) and admin (`admin.moves.search`) placeholders still say «ruchów».
   - filter label `catalog.filters.poleState`: «Stan słupa» → «Położenie rury»;
   - headline (`catalog.tagline` + `taglineHighlight`): en «Every move, indexed.» → «Every move. One space», pl «Każdy ruch, skatalogowany.» → «Wszystkie figury. Jedno miejsce»;
   - search placeholder (pl): «szukaj ruchów» → «znajdź element». Also check `searchMovesPlaceholder` / `searchMovesLabel` and the second `search` key (~line 322).
@@ -69,8 +69,8 @@ Content / copy (`src/i18n/messages/pl.json`, `en.json`):
 
 Features:
 
-- [ ] **21. Home page: add a sign-in button** (`src/app/[locale]/page.tsx`) — only «create account» (`/signup`) exists; add a link to `/login` next to it. — XS
-- [ ] **22. Move page: remove the tabs** (`src/features/moves/components/MoveTabs.tsx`, `moves/[id]/page.tsx` + `loading.tsx`) — drop «Muscles» and «Safety» (placeholders) and the «Breakdown» wrapper; render its content directly. Clean up the i18n keys and the skeleton. — S
+- [x] **21. Home page: add a sign-in button** ✅ branch `fix/product-feedback-bugs` — «Masz już konto? Zaloguj się» line (`landing.haveAccount` + `landing.logIn`) under the «create account» hint. Was: (`src/app/[locale]/page.tsx`) — only «create account» (`/signup`) exists; add a link to `/login` next to it. — XS
+- [x] **22. Move page: remove the tabs** ✅ branch `fix/product-feedback-bugs` — `MoveTabs` deleted; `MoveBreakdown` is a `<section>` with the same small label as «Specs»; `moves.muscles` / `safety` / `comingSoon` removed; skeleton updated. Was: (`src/features/moves/components/MoveTabs.tsx`, `moves/[id]/page.tsx` + `loading.tsx`) — drop «Muscles» and «Safety» (placeholders) and the «Breakdown» wrapper; render its content directly. Clean up the i18n keys and the skeleton. — S
 - [ ] **23. Move page: «Next move / combo» section** — new feature, needs a design first: data model (reuse `relatedMoves`, or a new relation with an order?), admin UI, and placement on the page. — M
 
 ## ✅ Recently shipped — branch `fix+catalog-tx` (2026-06-30)
