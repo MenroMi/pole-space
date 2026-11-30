@@ -34,10 +34,6 @@ vi.mock('./MoveBreakdown', () => ({
   )),
 }));
 
-vi.mock('./MoveTabs', () => ({
-  default: vi.fn(({ breakdown }: { breakdown: React.ReactNode }) => <>{breakdown}</>),
-}));
-
 vi.mock('./MoveFavouriteButton', () => ({
   default: vi.fn(() => <button type="button">favourite</button>),
 }));
@@ -84,9 +80,10 @@ describe('MovePlayer', () => {
     expect(screen.getByTestId('move-hero')).toBeInTheDocument();
   });
 
-  it('renders MoveTabs', () => {
+  it('renders the breakdown directly, without tabs', () => {
     render(<MovePlayer {...baseProps} />);
     expect(screen.getByRole('button', { name: 'seek' })).toBeInTheDocument();
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
   });
 
   it('renders the move title as h1', () => {
@@ -97,6 +94,16 @@ describe('MovePlayer', () => {
   it('renders the difficulty chip', () => {
     render(<MovePlayer {...baseProps} />);
     expect(screen.getAllByText('difficulty.BEGINNER').length).toBeGreaterThan(0);
+  });
+
+  it('shows the category on desktop as well as on mobile', () => {
+    render(<MovePlayer {...baseProps} />);
+    const labels = screen.getAllByText('category.SPINS');
+    expect(labels).toHaveLength(2);
+    expect(labels.map((el) => el.parentElement?.className)).toEqual([
+      expect.stringContaining('sm:flex'),
+      expect.stringContaining('sm:hidden'),
+    ]);
   });
 
   it('renders the description', () => {

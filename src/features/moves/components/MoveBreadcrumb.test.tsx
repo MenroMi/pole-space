@@ -20,17 +20,19 @@ import MoveBreadcrumb from './MoveBreadcrumb';
 
 describe('MoveBreadcrumb', () => {
   it('renders Catalog link to /catalog', async () => {
-    render(await MoveBreadcrumb({ category: 'SPINS', moveName: 'Fireman Spin' }));
+    render(await MoveBreadcrumb({ moveName: 'Fireman Spin' }));
     expect(screen.getByRole('link', { name: 'breadcrumb' })).toHaveAttribute('href', '/catalog');
   });
 
-  it('renders category label', async () => {
-    render(await MoveBreadcrumb({ category: 'SPINS', moveName: 'Fireman Spin' }));
-    expect(screen.getByText('SPINS')).toBeInTheDocument();
+  it('goes straight from the catalog to the move, with no middle segment', async () => {
+    render(await MoveBreadcrumb({ moveName: 'Fireman Spin' }));
+    const nav = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(nav).toHaveTextContent(/^breadcrumbFireman Spin$/);
+    expect(nav.querySelectorAll('svg')).toHaveLength(1);
   });
 
   it('renders move name', async () => {
-    render(await MoveBreadcrumb({ category: 'SPINS', moveName: 'Fireman Spin' }));
+    render(await MoveBreadcrumb({ moveName: 'Fireman Spin' }));
     expect(screen.getByText('Fireman Spin')).toBeInTheDocument();
   });
 });

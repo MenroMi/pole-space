@@ -30,3 +30,10 @@ describe.each([
     expect(lookup(messages, key)).toEqual(expect.any(String));
   });
 });
+
+// Move categories are product terms kept in English in every locale.
+describe('enums.category', () => {
+  it('uses the same English labels in pl and en', () => {
+    expect(pl.enums.category).toEqual(en.enums.category);
+  });
+});

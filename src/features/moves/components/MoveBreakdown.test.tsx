@@ -15,6 +15,14 @@ describe('MoveBreakdown', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it('renders the steps as a labelled section, like the specs above it', () => {
+    render(
+      <MoveBreakdown stepsData={[{ text: 'Grip the pole' }]} onSeek={noop} {...defaultProps} />,
+    );
+    const section = screen.getByRole('region', { name: 'breakdown' });
+    expect(section).toHaveTextContent('Grip the pole');
+  });
+
   it('renders the correct number of steps', () => {
     const stepsData: StepItem[] = [
       { text: 'Grip the pole' },

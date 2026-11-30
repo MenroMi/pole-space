@@ -72,7 +72,7 @@ export default async function MoveDetailPage({
   return (
     <main>
       <div className="hidden sm:block">
-        <MoveBreadcrumb category={move.category} moveName={move.title} />
+        <MoveBreadcrumb moveName={move.title} />
       </div>
       <MovePlayer
         title={move.title}

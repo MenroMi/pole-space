@@ -3,7 +3,6 @@ import type { Category, Difficulty, PoleType } from '@prisma/client';
 import { ArrowLeft } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
 
 import { Link } from '@/i18n/navigation';
 import type { LocalizedTag } from '@/shared/lib/localize';
@@ -14,15 +13,9 @@ import type { StepItem } from '../types';
 import MoveBreakdown from './MoveBreakdown';
 import MoveFavouriteButton from './MoveFavouriteButton';
 import MoveHero from './MoveHero';
+import MoveMeta from './MoveMeta';
 import { MoveProgressPicker } from './MoveProgressPicker';
 import MoveSpecs from './MoveSpecs';
-import MoveTabs from './MoveTabs';
-
-const DIFFICULTY_BADGE: Record<Difficulty, { className: string; style?: CSSProperties }> = {
-  BEGINNER: { className: 'bg-secondary-container text-on-secondary-container' },
-  INTERMEDIATE: { className: 'bg-primary-container text-on-surface' },
-  ADVANCED: { className: '', style: { backgroundColor: '#92400e', color: '#fef3c7' } },
-};
 
 type MovePlayerProps = {
   title: string;
@@ -70,7 +63,6 @@ export default function MovePlayer({
   coachNoteAuthor,
 }: MovePlayerProps) {
   const t = useTranslations('moves');
-  const te = useTranslations('enums');
   const [seekRequest, setSeekRequest] = useState<{ seconds: number } | null>(null);
   const scrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -89,10 +81,6 @@ export default function MovePlayer({
       scrollTimerRef.current = setTimeout(() => setSeekRequest(request), 400);
     }
   }
-
-  const badge = DIFFICULTY_BADGE[difficulty];
-  const difficultyLabel = te(`difficulty.${difficulty}`);
-  const categoryLabel = te(`category.${category}`);
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 pb-8 sm:px-8 sm:py-8">
@@ -130,14 +118,8 @@ export default function MovePlayer({
 
         {/* Right: info panel */}
         <div className="flex flex-col gap-5">
-          {/* Difficulty chip — desktop only */}
-          <span
-            aria-label={difficultyLabel}
-            className={`hidden w-fit rounded-full px-3 py-1 font-sans text-[10px] font-semibold tracking-[0.18em] uppercase sm:inline-flex ${badge.className}`}
-            style={badge.style}
-          >
-            {difficultyLabel}
-          </span>
+          {/* Desktop sits above the title; mobile repeats it below the description. */}
+          <MoveMeta difficulty={difficulty} category={category} className="hidden sm:flex" />
 
           {/* Title — desktop only (mobile header has it) */}
           <h1 className="hidden font-display text-[28px] leading-[1.05] font-semibold tracking-[-0.04em] text-on-surface lowercase sm:block sm:text-[40px] sm:leading-[0.95] lg:text-[52px]">
@@ -151,19 +133,7 @@ export default function MovePlayer({
             </p>
           )}
 
-          {/* Mobile meta row: difficulty badge · first tag */}
-          <div className="flex items-center gap-2 sm:hidden">
-            <span
-              className={`rounded-full px-2.5 py-1 font-sans text-[10px] font-semibold tracking-[0.18em] uppercase ${badge.className}`}
-              style={badge.style}
-            >
-              {difficultyLabel}
-            </span>
-            <span className="text-on-surface-variant/40" aria-hidden="true">
-              ·
-            </span>
-            <span className="font-sans text-xs text-on-surface-variant">{categoryLabel}</span>
-          </div>
+          <MoveMeta difficulty={difficulty} category={category} className="flex sm:hidden" />
 
           {/* Tags — desktop only */}
           {tags.length > 0 && (
@@ -210,17 +180,12 @@ export default function MovePlayer({
 
       <MoveSpecs gripType={gripType} entry={entry} duration={duration} poleTypes={poleTypes} />
 
-      {/* Tabs */}
       <div className="mt-6 sm:mt-10">
-        <MoveTabs
-          breakdown={
-            <MoveBreakdown
-              stepsData={stepsData}
-              onSeek={handleSeek}
-              coachNote={coachNote}
-              coachNoteAuthor={coachNoteAuthor}
-            />
-          }
+        <MoveBreakdown
+          stepsData={stepsData}
+          onSeek={handleSeek}
+          coachNote={coachNote}
+          coachNoteAuthor={coachNoteAuthor}
         />
       </div>
     </div>

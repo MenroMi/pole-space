@@ -160,9 +160,6 @@
     "poleSetting": "Ustawienie słupa",
     "coachNote": "Notatka trenera",
     "breakdown": "Rozkład",
-    "muscles": "Mięśnie",
-    "safety": "Bezpieczeństwo",
-    "comingSoon": "Wkrótce",
     "loginToTrack": "Zaloguj się, by śledzić postępy",
     "seekTo": "Przejdź do {time}",
     "playMove": "Odtwórz {title}",
@@ -499,11 +496,11 @@
       "SPIN": "Spin"
     },
     "category": {
-      "SPINS": "Spiny",
-      "CLIMBS": "Wspinaczki",
-      "HOLDS": "Trzymania",
-      "COMBOS": "Kombo",
-      "FLOORWORK": "Praca z podłogą"
+      "SPINS": "Spins",
+      "CLIMBS": "Climbs",
+      "HOLDS": "Holds",
+      "COMBOS": "Combos",
+      "FLOORWORK": "Floorwork"
     }
   },
   "errors": {
