@@ -25,6 +25,8 @@ export default async function VerifyEmailPage({ searchParams }: Props) {
 
   if (sent) {
     if (!pending) return redirect({ href: '/signup', locale });
+    // A cookie set by sign-in means no link went out in this flow, and the old one may have expired.
+    const nothingSent = pending.sentAt === undefined;
 
     return (
       <div className="w-full max-w-sm animate-fade-in-up space-y-10">
@@ -34,9 +36,11 @@ export default async function VerifyEmailPage({ searchParams }: Props) {
           </div>
           <div className="space-y-1.5">
             <h2 className="font-display text-4xl font-light tracking-tight text-on-surface lowercase">
-              {t('sentHeading')}
+              {t(nothingSent ? 'pendingHeading' : 'sentHeading')}
             </h2>
-            <p className="text-sm leading-relaxed text-on-surface-variant">{t('sentBody')}</p>
+            <p className="text-sm leading-relaxed text-on-surface-variant">
+              {t(nothingSent ? 'pendingBody' : 'sentBody')}
+            </p>
           </div>
         </div>
 
@@ -76,42 +80,6 @@ export default async function VerifyEmailPage({ searchParams }: Props) {
         </div>
 
         <ExpiredEmailForm />
-
-        <Link
-          href="/login"
-          className="block text-center text-xs text-on-surface-variant transition-colors duration-200 hover:text-on-surface"
-        >
-          {t('backToSignIn')}
-        </Link>
-      </div>
-    );
-  }
-
-  if (error === 'send-failed') {
-    return (
-      <div className="w-full max-w-sm animate-fade-in-up space-y-10">
-        <div className="flex flex-col items-start gap-6">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-red-500/10">
-            <WarningIcon />
-          </div>
-          <div className="space-y-1.5">
-            <h2 className="font-display text-4xl font-light tracking-tight text-on-surface lowercase">
-              {t('sendFailedHeading')}
-            </h2>
-            <p className="text-sm leading-relaxed text-on-surface-variant">{t('sendFailedBody')}</p>
-          </div>
-        </div>
-
-        {pending ? (
-          <ResendForm action={resendVerificationAction} />
-        ) : (
-          <Link
-            href="/signup"
-            className="kinetic-gradient block w-full cursor-pointer rounded-md py-4 text-center text-xs font-bold tracking-widest text-on-primary uppercase shadow-[0_4px_16px_-2px_rgba(132,88,179,0.4)] hover:scale-[1.01] hover:shadow-[0_6px_20px_-2px_rgba(220,184,255,0.5)] active:scale-[0.97]"
-          >
-            {t('backToSignUp')}
-          </Link>
-        )}
 
         <Link
           href="/login"

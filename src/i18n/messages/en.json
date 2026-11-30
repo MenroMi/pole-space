@@ -64,10 +64,10 @@
     "verifyEmail": {
       "sentHeading": "check your inbox.",
       "sentBody": "we sent a verification link to your email. it expires in 24 hours.",
+      "pendingHeading": "confirm your email.",
+      "pendingBody": "your email isn't verified yet. send yourself a new verification link.",
       "expiredHeading": "link expired.",
       "expiredBody": "your verification link has expired. enter your email to get a new one.",
-      "sendFailedHeading": "couldn't send email.",
-      "sendFailedBody": "we failed to deliver your verification email. please try again.",
       "invalidHeading": "invalid link.",
       "invalidBody": "this verification link is invalid. please sign up again.",
       "serverHeading": "something went wrong.",

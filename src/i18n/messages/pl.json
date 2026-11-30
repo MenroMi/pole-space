@@ -64,10 +64,10 @@
     "verifyEmail": {
       "sentHeading": "sprawdź swoją skrzynkę.",
       "sentBody": "wysłaliśmy link weryfikacyjny na twój e-mail. wygaśnie za 24 godziny.",
+      "pendingHeading": "potwierdź swój e-mail.",
+      "pendingBody": "twój e-mail nie jest jeszcze potwierdzony. wyślij sobie nowy link weryfikacyjny.",
       "expiredHeading": "link wygasł.",
       "expiredBody": "twój link weryfikacyjny wygasł. podaj e-mail, żeby dostać nowy.",
-      "sendFailedHeading": "nie udało się wysłać e-maila.",
-      "sendFailedBody": "nie mogliśmy dostarczyć e-maila weryfikacyjnego. spróbuj ponownie.",
       "invalidHeading": "nieprawidłowy link.",
       "invalidBody": "ten link weryfikacyjny jest nieprawidłowy. zarejestruj się ponownie.",
       "serverHeading": "coś poszło nie tak.",

@@ -67,6 +67,18 @@ vi.mock('@/features/auth/lib/tokens', () => ({
 vi.mock('@/features/auth/lib/email', () => ({
   sendVerificationEmail: vi.fn(),
 }));
+const afterCallbacks: Array<() => Promise<void> | void> = [];
+vi.mock('next/server', () => ({
+  after: vi.fn((cb: () => Promise<void> | void) => {
+    afterCallbacks.push(cb);
+  }),
+}));
+
+// Runs what the action deferred until after its response.
+async function runAfter() {
+  for (const cb of afterCallbacks.splice(0)) await cb();
+}
+
 vi.mock('./lib/pending-verification', () => ({
   readPendingVerification: vi.fn(async () => null),
   writePendingVerification: vi.fn(),
@@ -300,6 +312,7 @@ describe('resendVerificationAction', () => {
   const unverified = { id: 'u1', emailVerified: null };
 
   beforeEach(() => {
+    afterCallbacks.length = 0;
     mockSendEmail.mockResolvedValue(undefined);
   });
 
@@ -309,27 +322,6 @@ describe('resendVerificationAction', () => {
     );
     expect(mockRedirect).toHaveBeenCalledWith('/pl/verify-email?error=invalid');
     expect(mockResendLimit).not.toHaveBeenCalled();
-  });
-
-  it('rate-limits, looks up and re-sends using the normalized email', async () => {
-    mockFindUnique.mockResolvedValue(unverified);
-    mockFindFirstToken.mockResolvedValue(null);
-
-    await expect(resendVerificationAction(' Anna@Example.COM ')).rejects.toThrow('NEXT_REDIRECT');
-
-    expect(mockResendLimit).toHaveBeenCalledWith('anna@example.com');
-    expect(mockFindUnique).toHaveBeenCalledWith({ where: { email: 'anna@example.com' } });
-    expect(mockGenToken).toHaveBeenCalledWith('anna@example.com', 'pl');
-  });
-
-  it('uses the email from the cookie when called without one', async () => {
-    mockReadPending.mockResolvedValueOnce({ email: 'alice@example.com', since: 1 });
-    mockFindUnique.mockResolvedValue(unverified);
-    mockFindFirstToken.mockResolvedValue(null);
-
-    await expect(resendVerificationAction()).rejects.toThrow('NEXT_REDIRECT');
-
-    expect(mockSendEmail).toHaveBeenCalledWith('alice@example.com', 'mock-token', 'pl');
   });
 
   it('redirects to invalid when called without an email and without a cookie', async () => {
@@ -342,42 +334,63 @@ describe('resendVerificationAction', () => {
     mockResendLimit.mockResolvedValue({ success: false });
     await expect(resendVerificationAction('alice@example.com')).rejects.toThrow('NEXT_REDIRECT');
     expect(mockRedirect).toHaveBeenCalledWith('/pl/verify-email?error=rate-limited');
-    expect(mockFindUnique).not.toHaveBeenCalled();
   });
 
   it('redirects to unavailable when the rate limiter is unavailable', async () => {
     mockResendLimit.mockResolvedValue({ success: false, unavailable: true });
     await expect(resendVerificationAction('alice@example.com')).rejects.toThrow('NEXT_REDIRECT');
     expect(mockRedirect).toHaveBeenCalledWith('/pl/verify-email?error=unavailable');
-    expect(mockFindUnique).not.toHaveBeenCalled();
   });
 
-  it('deletes old tokens, sends a new link and redirects to sent without the email in the URL', async () => {
+  it('answers before touching the account, so the response time says nothing about it', async () => {
+    mockFindUnique.mockResolvedValue(unverified);
+
+    await expect(resendVerificationAction(' Anna@Example.COM ')).rejects.toThrow('NEXT_REDIRECT');
+
+    expect(mockResendLimit).toHaveBeenCalledWith('anna@example.com');
+    expect(mockWritePending).toHaveBeenCalledWith('anna@example.com', { sent: true });
+    expect(mockRedirect).toHaveBeenCalledWith('/pl/verify-email?sent=true');
+    expect(mockFindUnique).not.toHaveBeenCalled();
+    expect(mockSendEmail).not.toHaveBeenCalled();
+  });
+
+  it('sends a new link after the response to an unverified account', async () => {
     mockFindUnique.mockResolvedValue(unverified);
     mockFindFirstToken.mockResolvedValue(null);
 
     await expect(resendVerificationAction('alice@example.com')).rejects.toThrow('NEXT_REDIRECT');
+    await runAfter();
 
+    expect(mockFindUnique).toHaveBeenCalledWith({ where: { email: 'alice@example.com' } });
     expect(mockDeleteTokens).toHaveBeenCalledWith('alice@example.com');
     expect(mockSendEmail).toHaveBeenCalledWith('alice@example.com', 'mock-token', 'pl');
-    expect(mockWritePending).toHaveBeenCalledWith('alice@example.com', { sent: true });
-    expect(mockRedirect).toHaveBeenCalledWith('/pl/verify-email?sent=true');
+  });
+
+  it('uses the email from the cookie when called without one', async () => {
+    mockReadPending.mockResolvedValueOnce({ email: 'alice@example.com', since: 1 });
+    mockFindUnique.mockResolvedValue(unverified);
+    mockFindFirstToken.mockResolvedValue(null);
+
+    await expect(resendVerificationAction()).rejects.toThrow('NEXT_REDIRECT');
+    await runAfter();
+
+    expect(mockSendEmail).toHaveBeenCalledWith('alice@example.com', 'mock-token', 'pl');
   });
 
   it.each([
     ['unknown', null],
     ['already verified', { id: 'u1', emailVerified: new Date() }],
-  ])('answers an %s email exactly like an unverified one, without sending', async (_, user) => {
+  ])('answers an %s email the same and sends nothing', async (_, user) => {
     mockFindUnique.mockResolvedValue(user);
 
     await expect(resendVerificationAction('someone@example.com')).rejects.toThrow('NEXT_REDIRECT');
+    await runAfter();
 
-    expect(mockSendEmail).not.toHaveBeenCalled();
-    expect(mockWritePending).toHaveBeenCalledWith('someone@example.com', { sent: true });
     expect(mockRedirect).toHaveBeenCalledWith('/pl/verify-email?sent=true');
+    expect(mockSendEmail).not.toHaveBeenCalled();
   });
 
-  it('does not send again within the cooldown, but answers the same', async () => {
+  it('does not send again within the cooldown', async () => {
     mockFindUnique.mockResolvedValue(unverified);
     mockFindFirstToken.mockResolvedValue({
       identifier: 'alice@example.com',
@@ -385,9 +398,9 @@ describe('resendVerificationAction', () => {
     });
 
     await expect(resendVerificationAction('alice@example.com')).rejects.toThrow('NEXT_REDIRECT');
+    await runAfter();
 
     expect(mockSendEmail).not.toHaveBeenCalled();
-    expect(mockRedirect).toHaveBeenCalledWith('/pl/verify-email?sent=true');
   });
 
   it('allows resend if token was created more than 60s ago', async () => {
@@ -398,20 +411,24 @@ describe('resendVerificationAction', () => {
     });
 
     await expect(resendVerificationAction('alice@example.com')).rejects.toThrow('NEXT_REDIRECT');
+    await runAfter();
 
     expect(mockSendEmail).toHaveBeenCalled();
   });
 
-  it('deletes token and redirects to send-failed if email sending fails', async () => {
+  it('drops the unsent token and logs when sending fails, without surfacing it', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     mockFindUnique.mockResolvedValue(unverified);
     mockFindFirstToken.mockResolvedValue(null);
     mockSendEmail.mockRejectedValue(new Error('Resend error'));
 
     await expect(resendVerificationAction('alice@example.com')).rejects.toThrow('NEXT_REDIRECT');
+    await expect(runAfter()).resolves.toBeUndefined();
 
-    expect(mockDeleteTokens).toHaveBeenCalledWith('alice@example.com');
-    expect(mockWritePending).toHaveBeenCalledWith('alice@example.com', { sent: false });
-    expect(mockRedirect).toHaveBeenCalledWith('/pl/verify-email?error=send-failed');
+    expect(mockRedirect).toHaveBeenCalledWith('/pl/verify-email?sent=true');
+    expect(mockDeleteTokens).toHaveBeenLastCalledWith('alice@example.com');
+    expect(consoleError).toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 });
 

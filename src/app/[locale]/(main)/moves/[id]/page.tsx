@@ -12,7 +12,7 @@ import MoveBreadcrumb from '@/features/moves/components/MoveBreadcrumb';
 import RelatedMoves from '@/features/moves/components/RelatedMoves';
 import { extractVideoId } from '@/features/moves/lib/youtube';
 import type { Locale } from '@/i18n/routing';
-import { auth } from '@/shared/lib/auth';
+import { getActiveSessionUser } from '@/shared/lib/session-user';
 
 // The page reads the session (cookies), so it must render per request. Without this, a build
 // with no moves marks the route static and the first visit to any move fails with a 500.
@@ -52,8 +52,8 @@ export default async function MoveDetailPage({
   params: Promise<{ id: string; locale: Locale }>;
 }) {
   const { id, locale } = await params;
-  const session = await auth();
-  const userId = session?.user?.id;
+  // The DB-checked user, so a blocked or reset-password session doesn't read someone's progress.
+  const userId = (await getActiveSessionUser())?.id;
   const [move, userState] = await Promise.all([
     getMove(id, locale),
     userId ? getMoveUserState(id, userId) : null,

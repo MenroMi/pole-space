@@ -15,6 +15,7 @@ import { localizeMove, localizeTag } from '@/shared/lib/localize';
 import { BCRYPT_COST } from '@/shared/lib/password-hash';
 import { prisma } from '@/shared/lib/prisma';
 import { avatarUploadRatelimit } from '@/shared/lib/ratelimit';
+import { signedInBeforePasswordChange } from '@/shared/lib/session-freshness';
 import { getActiveSessionUser } from '@/shared/lib/session-user';
 import type { LearnStatus } from '@/shared/types';
 
@@ -308,9 +309,11 @@ export async function recordStreakActivityAction(timezone: string): Promise<void
         longestStreak: true,
         timezone: true,
         blockedAt: true,
+        passwordChangedAt: true,
       },
     });
     if (!user || user.blockedAt) return;
+    if (signedInBeforePasswordChange(session.user?.authTime, user.passwordChangedAt)) return;
 
     const day = resolveStreakDay(timezone, user.timezone);
     if (!day) return;

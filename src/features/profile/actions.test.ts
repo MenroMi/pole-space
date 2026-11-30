@@ -684,6 +684,19 @@ describe('recordStreakActivityAction', () => {
     await recordStreakActivityAction('UTC');
     expect(prisma.user.update).not.toHaveBeenCalled();
   });
+  it('does nothing for a session signed in before the last password reset', async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: 'u1', authTime: 1_000 } } as never);
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      lastActiveDate: null,
+      currentStreak: 0,
+      longestStreak: 0,
+      timezone: null,
+      blockedAt: null,
+      passwordChangedAt: new Date(2_000),
+    } as never);
+    await recordStreakActivityAction('UTC');
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
   it('initialises streak for first-visit user (lastActiveDate=null)', async () => {
     vi.mocked(auth).mockResolvedValue({ user: { id: 'u1' } } as never);
     vi.mocked(prisma.user.findUnique).mockResolvedValue({

@@ -2,6 +2,7 @@
 import bcrypt from 'bcryptjs';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { after } from 'next/server';
 import { AuthError } from 'next-auth';
 import { getLocale } from 'next-intl/server';
 import { z } from 'zod';
@@ -105,9 +106,25 @@ export async function loginAction(data: LoginFormData) {
   }
 }
 
+async function sendVerificationIfPending(email: string, locale: Locale) {
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (user?.emailVerified !== null) return;
+  const existing = await prisma.verificationToken.findFirst({ where: { identifier: email } });
+  if (existing && Date.now() - existing.createdAt.getTime() < RESEND_COOLDOWN_MS) return;
+
+  await deleteUserTokens(email);
+  const token = await generateVerificationToken(email, locale);
+  try {
+    await sendVerificationEmail(email, token, locale);
+  } catch (err) {
+    console.error('[resendVerificationAction] email send failed:', err);
+    await deleteUserTokens(email);
+  }
+}
+
 /**
- * Re-sends the link for `rawEmail` (typed on the expired screen) or the cookie's email. Every outcome
- * looks the same to the caller, so it can't tell unknown, verified and unverified accounts apart.
+ * Re-sends the link for `rawEmail` (typed on the expired screen) or the cookie's email. The account is
+ * only looked up after the response, so neither the answer nor its timing tells accounts apart.
  */
 export async function resendVerificationAction(rawEmail?: string) {
   const locale = checkedLocale(await getLocale());
@@ -120,27 +137,8 @@ export async function resendVerificationAction(rawEmail?: string) {
   if (limit.unavailable) redirect(`/${locale}/verify-email?error=unavailable`);
   if (!limit.success) redirect(`/${locale}/verify-email?error=rate-limited`);
 
-  const user = await prisma.user.findUnique({ where: { email } });
-  const existing =
-    user?.emailVerified === null
-      ? await prisma.verificationToken.findFirst({ where: { identifier: email } })
-      : null;
-  const coolingDown =
-    existing !== null && Date.now() - existing.createdAt.getTime() < RESEND_COOLDOWN_MS;
-
-  if (user?.emailVerified === null && !coolingDown) {
-    await deleteUserTokens(email);
-    const token = await generateVerificationToken(email, locale);
-    try {
-      await sendVerificationEmail(email, token, locale);
-    } catch {
-      await deleteUserTokens(email);
-      await writePendingVerification(email, { sent: false });
-      redirect(`/${locale}/verify-email?error=send-failed`);
-    }
-  }
-
   await writePendingVerification(email, { sent: true });
+  after(() => sendVerificationIfPending(email, locale));
   redirect(`/${locale}/verify-email?sent=true`);
 }
 

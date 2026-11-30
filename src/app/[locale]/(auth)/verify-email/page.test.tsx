@@ -54,17 +54,13 @@ describe('VerifyEmailPage pending email', () => {
     expect(mockFindUser).not.toHaveBeenCalled();
   });
 
-  it('offers a resend after a failed send only with the cookie', async () => {
+  it('says nothing was sent yet when the cookie came from sign-in, not a send', async () => {
     mockReadPending.mockResolvedValueOnce({ email: 'a@b.com', since: 1 });
-    const withCookie = JSON.stringify(
-      await VerifyEmailPage({ searchParams: Promise.resolve({ error: 'send-failed' }) }),
+    const html = JSON.stringify(
+      await VerifyEmailPage({ searchParams: Promise.resolve({ sent: 'true' }) }),
     );
-    const withoutCookie = JSON.stringify(
-      await VerifyEmailPage({ searchParams: Promise.resolve({ error: 'send-failed' }) }),
-    );
-    expect(withCookie).not.toContain('backToSignUp');
-    expect(withoutCookie).toContain('backToSignUp');
-    expect(mockFindUser).not.toHaveBeenCalled();
+    expect(html).toContain('pendingHeading');
+    expect(html).not.toContain('sentHeading');
   });
 });
 

@@ -2,6 +2,7 @@ import type { Role } from '@prisma/client';
 
 import { auth } from './auth';
 import { prisma } from './prisma';
+import { signedInBeforePasswordChange } from './session-freshness';
 
 export type ActiveSessionUser = { id: string; role: Role };
 
@@ -21,9 +22,7 @@ export async function getActiveSessionUser(): Promise<ActiveSessionUser | null> 
     select: { role: true, blockedAt: true, passwordChangedAt: true },
   });
   if (!user || user.blockedAt) return null;
-  // Tokens issued before `authTime` existed carry none, so after a reset they count as older.
-  const authTime = session.user?.authTime ?? 0;
-  if (user.passwordChangedAt && authTime < user.passwordChangedAt.getTime()) return null;
+  if (signedInBeforePasswordChange(session.user?.authTime, user.passwordChangedAt)) return null;
 
   return { id, role: user.role };
 }
