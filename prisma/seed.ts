@@ -4,9 +4,19 @@ import 'dotenv/config';
 import { config } from 'dotenv';
 import { Pool } from 'pg';
 
+// Seeds run on Node's built-in type stripping, which only resolves imports with the `.ts` extension.
+import { assertSafeToWipe } from './lib/wipe-guard.ts';
+
 config({ path: '.env.local', override: true });
 
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set');
+
+// main() deletes every move, progress row and favourite, so the target must be confirmed by host first.
+assertSafeToWipe({
+  databaseUrl: process.env.DATABASE_URL,
+  prodDatabaseUrl: process.env.PROD_DATABASE_URL,
+  confirmHost: process.env.SEED_CONFIRM_HOST,
+});
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const adapter = new PrismaPg(pool);
