@@ -12,6 +12,8 @@ const REQUIRED_KEYS = [
   'auth.verifyEmail.unavailableBody',
   'auth.verifyEmail.rateLimitedHeading',
   'auth.verifyEmail.rateLimitedBody',
+  'landing.haveAccount',
+  'landing.logIn',
 ];
 
 function lookup(messages: unknown, path: string): unknown {
@@ -26,5 +28,12 @@ describe.each([
 ])('%s messages', (_locale, messages) => {
   it.each(REQUIRED_KEYS)('defines %s', (key) => {
     expect(lookup(messages, key)).toEqual(expect.any(String));
+  });
+});
+
+// Move categories are product terms kept in English in every locale.
+describe('enums.category', () => {
+  it('uses the same English labels in pl and en', () => {
+    expect(pl.enums.category).toEqual(en.enums.category);
   });
 });

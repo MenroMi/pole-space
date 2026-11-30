@@ -19,15 +19,10 @@ const moveFiltersSchema = z.object({
   pageSize: z.number().int().positive().max(100).optional(),
 });
 
-const ALL_POLE_TYPES = Object.values(PoleType);
-
+// A move done on both static and spin poles must still show up when only one of them is selected.
 function buildPoleTypeConditions(selected: PoleType[]): Prisma.MoveWhereInput[] {
   if (!selected.length) return [];
-  const excluded = ALL_POLE_TYPES.filter((t) => !selected.includes(t));
-  return [
-    { poleTypes: { hasEvery: selected } },
-    ...excluded.map((t) => ({ NOT: { poleTypes: { has: t } } })),
-  ];
+  return [{ poleTypes: { hasSome: selected } }];
 }
 
 function buildTagConditions(tags: string[]): Prisma.MoveWhereInput[] {

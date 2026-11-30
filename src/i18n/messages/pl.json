@@ -133,15 +133,15 @@
   "catalog": {
     "title": "galeria ruchów",
     "moveCount": "Katalog · {count} ruchów",
-    "tagline": "Każdy ruch,",
-    "taglineHighlight": "skatalogowany.",
+    "tagline": "Wszystkie figury.",
+    "taglineHighlight": "Jedno miejsce",
     "empty": "Brak ruchów spełniających kryteria.",
     "filters": {
       "label": "Filtry katalogu",
-      "poleState": "Stan słupa",
+      "poleState": "Położenie rury",
       "difficulty": "Poziom trudności",
       "tags": "Tagi",
-      "search": "szukaj ruchów...",
+      "search": "znajdź element...",
       "searchLabel": "Szukaj",
       "clearSearch": "Wyczyść wyszukiwanie",
       "clearFilters": "Wyczyść filtry",
@@ -160,9 +160,6 @@
     "poleSetting": "Ustawienie słupa",
     "coachNote": "Notatka trenera",
     "breakdown": "Rozkład",
-    "muscles": "Mięśnie",
-    "safety": "Bezpieczeństwo",
-    "comingSoon": "Wkrótce",
     "loginToTrack": "Zaloguj się, by śledzić postępy",
     "seekTo": "Przejdź do {time}",
     "playMove": "Odtwórz {title}",
@@ -263,6 +260,8 @@
     "heading": "Spokojne miejsce na ruchy, nad którymi pracujesz.",
     "description": "Mały, staranny katalog ruchów pole — pisany przez tancerzy, których znamy, fotografowany w studiach, które odwiedzamy. Bez feedu, bez streków. Tylko ruchy i twoje notatki.",
     "createAccount": "Utwórz konto →",
+    "haveAccount": "Masz już konto?",
+    "logIn": "Zaloguj się",
     "browseCatalog": "Przeglądaj katalog",
     "hint": "Za darmo. Bez zaproszenia."
   },
@@ -497,11 +496,11 @@
       "SPIN": "Spin"
     },
     "category": {
-      "SPINS": "Spiny",
-      "CLIMBS": "Wspinaczki",
-      "HOLDS": "Trzymania",
-      "COMBOS": "Kombo",
-      "FLOORWORK": "Praca z podłogą"
+      "SPINS": "Spins",
+      "CLIMBS": "Climbs",
+      "HOLDS": "Holds",
+      "COMBOS": "Combos",
+      "FLOORWORK": "Floorwork"
     }
   },
   "errors": {

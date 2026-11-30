@@ -133,8 +133,8 @@
   "catalog": {
     "title": "move gallery",
     "moveCount": "Catalog · {count} moves",
-    "tagline": "Every move,",
-    "taglineHighlight": "indexed.",
+    "tagline": "Every move.",
+    "taglineHighlight": "One space",
     "empty": "No moves match your filters.",
     "filters": {
       "label": "Catalog filters",
@@ -160,9 +160,6 @@
     "poleSetting": "Pole Setting",
     "coachNote": "Coach's Note",
     "breakdown": "Breakdown",
-    "muscles": "Muscles",
-    "safety": "Safety",
-    "comingSoon": "Coming soon",
     "loginToTrack": "Log in to track progress",
     "seekTo": "Seek to {time}",
     "playMove": "Play {title}",
@@ -263,6 +260,8 @@
     "heading": "A quiet place to keep the moves you're working on.",
     "description": "A small, careful catalog of pole moves — written by performers we know, photographed in studios we visit. No feed, no streaks. Just the moves and your notes.",
     "createAccount": "Create an account →",
+    "haveAccount": "Already have an account?",
+    "logIn": "Log in",
     "browseCatalog": "Browse the catalog",
     "hint": "Free. No invite needed."
   },

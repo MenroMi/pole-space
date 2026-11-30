@@ -4,11 +4,10 @@ import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 
 type MoveBreadcrumbProps = {
-  category: string;
   moveName: string;
 };
 
-export default async function MoveBreadcrumb({ category, moveName }: MoveBreadcrumbProps) {
+export default async function MoveBreadcrumb({ moveName }: MoveBreadcrumbProps) {
   const t = await getTranslations('moves');
 
   return (
@@ -19,8 +18,6 @@ export default async function MoveBreadcrumb({ category, moveName }: MoveBreadcr
       <Link href="/catalog" className="transition-colors hover:text-on-surface">
         {t('breadcrumb')}
       </Link>
-      <ChevronRight size={12} aria-hidden="true" />
-      <span className="tracking-widest text-primary uppercase">{category}</span>
       <ChevronRight size={12} aria-hidden="true" />
       <span className="min-w-0 truncate text-on-surface">{moveName}</span>
     </nav>

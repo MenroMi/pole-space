@@ -1,13 +1,13 @@
 import { Skeleton } from '@/shared/components/ui/skeleton';
 
 // Mirrors the move detail page: breadcrumb + MovePlayer (hero 16:9 + info panel)
-// + MoveSpecs grid + MoveTabs + RelatedMoves row.
+// + MoveSpecs grid + MoveBreakdown + RelatedMoves row.
 export default function MoveLoading() {
   return (
     <main>
       {/* Breadcrumb (desktop only) */}
       <div className="mx-auto hidden max-w-[1280px] px-8 pt-6 sm:block">
-        <Skeleton style={{ height: 12, width: 220 }} />
+        <Skeleton style={{ height: 12, width: 160 }} />
       </div>
 
       {/* MovePlayer */}
@@ -72,12 +72,9 @@ export default function MoveLoading() {
           </div>
         </div>
 
-        {/* MoveTabs */}
+        {/* MoveBreakdown */}
         <div className="mt-6 sm:mt-10">
-          <div className="mb-6 flex gap-5 border-b border-outline-variant/15 pb-3 sm:mb-8 sm:gap-8 sm:pb-4">
-            <Skeleton style={{ height: 14, width: 90 }} />
-            <Skeleton style={{ height: 14, width: 110 }} />
-          </div>
+          <Skeleton style={{ height: 10, width: 80, marginBottom: 12 }} />
           <div className="flex flex-col gap-3">
             {Array.from({ length: 4 }).map((_, i) => (
               <div key={i} className="flex items-start gap-3">

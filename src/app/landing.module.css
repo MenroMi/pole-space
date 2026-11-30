@@ -206,6 +206,32 @@
   letter-spacing: 0.05em;
 }
 
+.signIn {
+  margin-top: 6px;
+  font-size: 13px;
+  color: #978e9b;
+}
+
+.signInLink {
+  display: inline-block;
+  padding: 4px 0;
+  color: #dcb8ff;
+  text-decoration: underline;
+  text-decoration-color: rgba(220, 184, 255, 0.35);
+  text-underline-offset: 4px;
+  transition: text-decoration-color 200ms ease;
+}
+
+.signInLink:hover {
+  text-decoration-color: #dcb8ff;
+}
+
+.signInLink:focus-visible {
+  outline: 1px solid #dcb8ff;
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+
 .footer {
   display: flex;
   justify-content: space-between;
