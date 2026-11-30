@@ -12,6 +12,7 @@ import { cloudinary } from '@/shared/lib/cloudinary';
 import { TOO_MANY_REQUESTS } from '@/shared/lib/error-codes';
 import { isImageBuffer } from '@/shared/lib/image-buffer';
 import { localizeMove, localizeTag } from '@/shared/lib/localize';
+import { BCRYPT_COST } from '@/shared/lib/password-hash';
 import { prisma } from '@/shared/lib/prisma';
 import { avatarUploadRatelimit } from '@/shared/lib/ratelimit';
 import { getActiveSessionUser } from '@/shared/lib/session-user';
@@ -147,7 +148,7 @@ export async function changePasswordAction(data: { currentPassword: string; newP
   const valid = await bcrypt.compare(parsed.data.currentPassword, user.password);
   if (!valid) return { success: false as const, error: 'Current password is incorrect' };
 
-  const hashed = await bcrypt.hash(parsed.data.newPassword, 10);
+  const hashed = await bcrypt.hash(parsed.data.newPassword, BCRYPT_COST);
   await prisma.user.update({ where: { id: userId }, data: { password: hashed } });
   return { success: true as const };
 }

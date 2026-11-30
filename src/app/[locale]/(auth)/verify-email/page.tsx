@@ -1,50 +1,30 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 
 import { resendVerificationAction } from '@/features/auth';
-import { getResendCooldownRemaining } from '@/features/auth/lib/cooldown';
+import {
+  readPendingVerification,
+  resendCooldownRemaining,
+} from '@/features/auth/lib/pending-verification';
 import { redirect, Link } from '@/i18n/navigation';
 import { checkedLocale } from '@/i18n/routing';
-import type { Locale } from '@/i18n/routing';
-import { normalizeEmail } from '@/shared/lib/normalize-email';
-import { prisma } from '@/shared/lib/prisma';
 
 import { ExpiredEmailForm } from './ExpiredEmailForm';
 import { EnvelopeIcon, WarningIcon } from './icons';
 import { ResendForm } from './ResendForm';
 
 type Props = {
-  searchParams: Promise<{ sent?: string; error?: string; email?: string | string[] }>;
+  searchParams: Promise<{ sent?: string; error?: string }>;
 };
 
-async function requireUnverifiedUser(email: string | undefined, locale: Locale): Promise<string> {
-  if (!email) redirect({ href: '/signup', locale });
-  const user = await prisma.user.findUnique({ where: { email } });
-  if (!user) redirect({ href: '/signup', locale });
-  if (user && user.emailVerified !== null) redirect({ href: '/catalog', locale });
-  return email!;
-}
-
+// The account is never looked up here: every state renders the same for any email, so the page can't be used to probe one.
 export default async function VerifyEmailPage({ searchParams }: Props) {
-  const { sent, error, email: rawEmail } = await searchParams;
-  // A repeated `?email=` arrives as an array; treat it as missing rather than crash.
-  const email = typeof rawEmail === 'string' && rawEmail ? normalizeEmail(rawEmail) : undefined;
+  const { sent, error } = await searchParams;
   const locale = checkedLocale(await getLocale());
   const t = await getTranslations('auth.verifyEmail');
+  const pending = await readPendingVerification();
 
   if (sent) {
-    const validEmail = await requireUnverifiedUser(email, locale);
-
-    // Token must exist and not be expired — otherwise redirect to expired state
-    const token = await prisma.verificationToken.findFirst({
-      where: { identifier: validEmail },
-      orderBy: { createdAt: 'desc' },
-    });
-    if (!token || token.expires < new Date()) {
-      redirect({ href: '/verify-email?error=expired', locale });
-    }
-
-    const initialRemaining = await getResendCooldownRemaining(validEmail);
-    const resendWithEmail = resendVerificationAction.bind(null, validEmail);
+    if (!pending) return redirect({ href: '/signup', locale });
 
     return (
       <div className="w-full max-w-sm animate-fade-in-up space-y-10">
@@ -62,9 +42,8 @@ export default async function VerifyEmailPage({ searchParams }: Props) {
 
         <div className="space-y-4">
           <ResendForm
-            action={resendWithEmail}
-            initialRemaining={initialRemaining}
-            email={validEmail}
+            action={resendVerificationAction}
+            initialRemaining={resendCooldownRemaining(pending)}
           />
           <Link
             href="/login"
@@ -109,13 +88,6 @@ export default async function VerifyEmailPage({ searchParams }: Props) {
   }
 
   if (error === 'send-failed') {
-    if (email) {
-      const user = await prisma.user.findUnique({ where: { email } });
-      if (!user) redirect({ href: '/signup', locale });
-      if (user && user.emailVerified != null) redirect({ href: '/catalog', locale });
-    }
-
-    const resendWithEmail = email ? resendVerificationAction.bind(null, email) : null;
     return (
       <div className="w-full max-w-sm animate-fade-in-up space-y-10">
         <div className="flex flex-col items-start gap-6">
@@ -130,8 +102,8 @@ export default async function VerifyEmailPage({ searchParams }: Props) {
           </div>
         </div>
 
-        {resendWithEmail ? (
-          <ResendForm action={resendWithEmail} email={email!} />
+        {pending ? (
+          <ResendForm action={resendVerificationAction} />
         ) : (
           <Link
             href="/signup"

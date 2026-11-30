@@ -9,6 +9,7 @@ import { authBaseConfig } from './auth.config';
 import { EMAIL_NOT_VERIFIED, SERVICE_UNAVAILABLE, TOO_MANY_REQUESTS } from './error-codes';
 import { normalizeEmail } from './normalize-email';
 import { getOAuthPicture } from './oauth-picture';
+import { DUMMY_PASSWORD_HASH } from './password-hash';
 import { prisma } from './prisma';
 import { signinRatelimit } from './ratelimit';
 
@@ -53,14 +54,17 @@ export const authConfig = {
         if (!limit.success) throw new Error(TOO_MANY_REQUESTS);
 
         const user = await prisma.user.findUnique({ where: { email } });
+        // Unknown and OAuth-only accounts still pay for one bcrypt compare, so timing doesn't tell them apart.
+        const valid = await bcrypt.compare(
+          credentials.password as string,
+          user?.password ?? DUMMY_PASSWORD_HASH,
+        );
+        if (!user?.password || !valid) return null;
 
-        if (!user) throw new Error("We couldn't find your account. Try signing up.");
+        // Account state is only revealed to someone who already knows the password.
         if (user.blockedAt) throw new Error('AccountBlocked');
         if (user.emailVerified === null) throw new Error(EMAIL_NOT_VERIFIED);
-        if (!user.password) throw new Error('Please sign in with Google or Facebook');
-
-        const valid = await bcrypt.compare(credentials.password as string, user.password);
-        return valid ? user : null;
+        return user;
       },
     }),
   ],

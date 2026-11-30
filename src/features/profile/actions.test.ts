@@ -79,6 +79,7 @@ import { cloudinary } from '@/shared/lib/cloudinary';
 import { getActiveSessionUser } from '@/shared/lib/session-user';
 import { avatarUploadRatelimit } from '@/shared/lib/ratelimit';
 import { TOO_MANY_REQUESTS } from '@/shared/lib/error-codes';
+import { BCRYPT_COST } from '@/shared/lib/password-hash';
 
 const mockRevalidatePath = revalidatePath as ReturnType<typeof vi.fn>;
 
@@ -405,7 +406,7 @@ describe('changePasswordAction', () => {
       currentPassword: 'correct',
       newPassword: 'Newpassword123!',
     });
-    expect(mockBcryptHash).toHaveBeenCalledWith('Newpassword123!', 10);
+    expect(mockBcryptHash).toHaveBeenCalledWith('Newpassword123!', BCRYPT_COST);
     expect(mockUserUpdate).toHaveBeenCalledWith({
       where: { id: 'user-123' },
       data: { password: 'newhashed' },

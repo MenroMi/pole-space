@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 import { EMAIL_NOT_VERIFIED } from './error-codes';
+import { DUMMY_PASSWORD_HASH } from './password-hash';
 
 vi.mock('@/shared/lib/ratelimit', () => ({
   signinRatelimit: { limit: vi.fn().mockResolvedValue({ success: true }) },
@@ -504,7 +505,7 @@ describe('authorize', () => {
     mockRatelimit.mockResolvedValue({ success: true });
     mockFindUnique.mockResolvedValue(null);
     const authorize = getAuthorize();
-    await expect(authorize({ email: ' A@B.com ', password: 'pass' })).rejects.toThrow();
+    await authorize({ email: ' A@B.com ', password: 'pass' });
     expect(mockRatelimit).toHaveBeenCalledWith('a@b.com');
     expect(mockFindUnique).toHaveBeenCalledWith({ where: { email: 'a@b.com' } });
   });
@@ -518,19 +519,44 @@ describe('authorize', () => {
     expect(mockFindUnique).not.toHaveBeenCalled();
   });
 
-  it('throws if user not found', async () => {
+  it('answers an unknown email like a wrong password, after the same bcrypt work', async () => {
     mockFindUnique.mockResolvedValue(null);
+    mockCompare.mockResolvedValue(false);
     const authorize = getAuthorize();
-    await expect(authorize({ email: 'a@b.com', password: 'pass' })).rejects.toThrow(
-      'find your account',
-    );
+    expect(await authorize({ email: 'a@b.com', password: 'pass' })).toBeNull();
+    expect(mockCompare).toHaveBeenCalledWith('pass', DUMMY_PASSWORD_HASH);
   });
 
-  it('throws if emailVerified is null', async () => {
+  it('throws EMAIL_NOT_VERIFIED only when the password is right', async () => {
     mockFindUnique.mockResolvedValue({ id: '1', password: 'hashed', emailVerified: null });
+    mockCompare.mockResolvedValue(true);
     const authorize = getAuthorize();
     await expect(authorize({ email: 'a@b.com', password: 'pass' })).rejects.toThrow(
       EMAIL_NOT_VERIFIED,
+    );
+  });
+
+  it('hides that the email is unverified when the password is wrong', async () => {
+    mockFindUnique.mockResolvedValue({ id: '1', password: 'hashed', emailVerified: null });
+    mockCompare.mockResolvedValue(false);
+    const authorize = getAuthorize();
+    expect(await authorize({ email: 'a@b.com', password: 'wrong' })).toBeNull();
+  });
+
+  it('hides a block when the password is wrong and reveals it when right', async () => {
+    const blocked = {
+      id: '1',
+      password: 'hashed',
+      emailVerified: new Date(),
+      blockedAt: new Date(),
+    };
+    mockFindUnique.mockResolvedValue(blocked);
+    const authorize = getAuthorize();
+    mockCompare.mockResolvedValue(false);
+    expect(await authorize({ email: 'a@b.com', password: 'wrong' })).toBeNull();
+    mockCompare.mockResolvedValue(true);
+    await expect(authorize({ email: 'a@b.com', password: 'right' })).rejects.toThrow(
+      'AccountBlocked',
     );
   });
 
@@ -551,11 +577,11 @@ describe('authorize', () => {
     expect(result).toEqual(user);
   });
 
-  it('throws if user has no password (OAuth-only account)', async () => {
+  it('answers an OAuth-only account like a wrong password', async () => {
     mockFindUnique.mockResolvedValue({ id: '1', password: null, emailVerified: new Date() });
+    mockCompare.mockResolvedValue(false);
     const authorize = getAuthorize();
-    await expect(authorize({ email: 'a@b.com', password: 'pass' })).rejects.toThrow(
-      'Please sign in with Google or Facebook',
-    );
+    expect(await authorize({ email: 'a@b.com', password: 'pass' })).toBeNull();
+    expect(mockCompare).toHaveBeenCalledTimes(1);
   });
 });

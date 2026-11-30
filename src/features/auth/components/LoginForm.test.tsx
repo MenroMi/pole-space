@@ -108,7 +108,7 @@ describe('LoginForm', () => {
   });
 
   it('shows the verify-email error with a resend link for an unverified account', async () => {
-    mockLoginAction.mockResolvedValue({ error: EMAIL_NOT_VERIFIED, email: 'a@b.com' });
+    mockLoginAction.mockResolvedValue({ error: EMAIL_NOT_VERIFIED });
     const user = userEvent.setup();
     render(<LoginForm />);
 
@@ -119,7 +119,7 @@ describe('LoginForm', () => {
     expect(await screen.findByText(/verifyEmailFirst/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'resendVerificationLink' })).toHaveAttribute(
       'href',
-      '/verify-email?sent=true&email=a%40b.com',
+      '/verify-email?sent=true',
     );
   });
 
@@ -133,18 +133,6 @@ describe('LoginForm', () => {
     await user.click(screen.getByRole('button', { name: 'submit' }));
 
     expect(await screen.findByText('invalidCredentials')).toBeInTheDocument();
-  });
-
-  it('displays pleaseSignInWithOAuth error when OAuth-only account tries credentials login', async () => {
-    mockLoginAction.mockResolvedValue({ error: 'Please sign in with Google or Facebook' });
-    const user = userEvent.setup();
-    render(<LoginForm />);
-
-    await user.type(screen.getByLabelText(/email/i), 'a@b.com');
-    await user.type(screen.getByPlaceholderText('••••••••'), 'password123');
-    await user.click(screen.getByRole('button', { name: 'submit' }));
-
-    expect(await screen.findByText('pleaseSignInWithOAuth')).toBeInTheDocument();
   });
 });
 

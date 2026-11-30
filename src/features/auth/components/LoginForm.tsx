@@ -49,12 +49,12 @@ export function LoginForm() {
     setError,
     formState: { errors, isSubmitting },
   } = useForm<LoginFormData>({ resolver: zodResolver(loginSchema) });
-  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
+  const [unverified, setUnverified] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [pendingProvider, setPendingProvider] = useState<'google' | 'facebook' | null>(null);
 
   const onSubmit = async (data: LoginFormData) => {
-    setUnverifiedEmail(null);
+    setUnverified(false);
     if (oauthErrorCode) {
       const params = new URLSearchParams();
       if (callbackUrl) params.set('callbackUrl', callbackUrl);
@@ -64,7 +64,7 @@ export function LoginForm() {
     const result = await loginAction(data);
     if (result?.error) {
       setError('root', { message: result.error });
-      if (result.email) setUnverifiedEmail(result.email);
+      setUnverified(result.error === EMAIL_NOT_VERIFIED);
     }
   };
 
@@ -74,7 +74,6 @@ export function LoginForm() {
     [SERVICE_UNAVAILABLE]: te('serviceUnavailable'),
     [TOO_MANY_REQUESTS]: te('tooManyRequests'),
     [EMAIL_NOT_VERIFIED]: te('verifyEmailFirst'),
-    'Please sign in with Google or Facebook': te('pleaseSignInWithOAuth'),
   };
 
   const currentError = errors.root?.message
@@ -140,11 +139,11 @@ export function LoginForm() {
           </svg>
           <span>
             {currentError}
-            {unverifiedEmail && (
+            {unverified && (
               <>
                 {' — '}
                 <Link
-                  href={`/verify-email?sent=true&email=${encodeURIComponent(unverifiedEmail)}`}
+                  href="/verify-email?sent=true"
                   className="underline underline-offset-4 hover:text-red-300"
                 >
                   {t('resendVerificationLink')}

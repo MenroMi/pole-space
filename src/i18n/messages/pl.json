@@ -120,7 +120,6 @@
       "oauthSignin": "Nie można rozpocząć logowania. Spróbuj ponownie.",
       "oauthGeneric": "Logowanie nie powiodło się. Spróbuj ponownie.",
       "accountBlocked": "Twoje konto zostało zablokowane. Jeśli uważasz, że to pomyłka, napisz do nas na support@pole-space.com.",
-      "pleaseSignInWithOAuth": "To konto używa logowania przez Google lub Facebook. Użyj jednego z przycisków poniżej.",
       "serviceUnavailable": "Ta operacja jest chwilowo niedostępna. Napisz do nas na support@pole-space.com.",
       "generic": "Coś poszło nie tak. Spróbuj ponownie."
     },
