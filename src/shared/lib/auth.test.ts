@@ -77,6 +77,24 @@ describe('authConfig', () => {
 });
 
 describe('jwt callback', () => {
+  it('stamps authTime at sign-in', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000);
+    const token = await getJwt()({ token: {}, user: { role: 'USER' } });
+    expect(token.authTime).toBe(1_700_000_000_000);
+    vi.restoreAllMocks();
+  });
+
+  it('keeps authTime on refresh and ignores one sent through update()', async () => {
+    const jwt = getJwt();
+    expect((await jwt({ token: { authTime: 5 } })).authTime).toBe(5);
+    const updated = await jwt({
+      token: { authTime: 5 },
+      trigger: 'update',
+      session: { authTime: Date.now() },
+    });
+    expect(updated.authTime).toBe(5);
+  });
+
   it('sets name from firstName and lastName on sign-in', async () => {
     const jwt = getJwt();
     const token = await jwt({
@@ -215,6 +233,14 @@ describe('jwt callback — credentials branch', () => {
 });
 
 describe('session callback', () => {
+  it('exposes authTime so server guards can compare it with passwordChangedAt', () => {
+    const result = getSession()({
+      session: { user: {}, expires: '' },
+      token: { sub: 'user-1', authTime: 42 },
+    });
+    expect(result.user.authTime).toBe(42);
+  });
+
   it('sets session.user.image from token.picture', () => {
     const session = getSession();
     const result = session({

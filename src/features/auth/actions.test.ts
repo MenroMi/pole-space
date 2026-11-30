@@ -606,7 +606,7 @@ describe('resetPasswordAction', () => {
 
     expect(mockUserUpdateMany).toHaveBeenCalledWith({
       where: { email: 'user@example.com' },
-      data: { password: 'hashed_pw' },
+      data: { password: 'hashed_pw', passwordChangedAt: expect.any(Date) },
     });
     expect(mockDeleteManyResetTokens).toHaveBeenCalledWith({
       where: { email: 'user@example.com' },

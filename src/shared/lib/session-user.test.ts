@@ -42,11 +42,45 @@ describe('getActiveSessionUser', () => {
 
   it('returns the DB role, not the JWT role', async () => {
     mockAuth.mockResolvedValue({ user: { id: 'user-1', role: 'ADMIN' } });
-    mockUserFindUnique.mockResolvedValue({ role: 'USER', blockedAt: null });
+    mockUserFindUnique.mockResolvedValue({
+      role: 'USER',
+      blockedAt: null,
+      passwordChangedAt: null,
+    });
     expect(await getActiveSessionUser()).toEqual({ id: 'user-1', role: 'USER' });
     expect(mockUserFindUnique).toHaveBeenCalledWith({
       where: { id: 'user-1' },
-      select: { role: true, blockedAt: true },
+      select: { role: true, blockedAt: true, passwordChangedAt: true },
     });
+  });
+
+  it('returns null for a session signed in before the last password reset', async () => {
+    mockAuth.mockResolvedValue({ user: { id: 'user-1', authTime: 1_000 } });
+    mockUserFindUnique.mockResolvedValue({
+      role: 'USER',
+      blockedAt: null,
+      passwordChangedAt: new Date(2_000),
+    });
+    expect(await getActiveSessionUser()).toBeNull();
+  });
+
+  it('returns null for a pre-authTime token once the password was reset', async () => {
+    mockAuth.mockResolvedValue({ user: { id: 'user-1' } });
+    mockUserFindUnique.mockResolvedValue({
+      role: 'USER',
+      blockedAt: null,
+      passwordChangedAt: new Date(2_000),
+    });
+    expect(await getActiveSessionUser()).toBeNull();
+  });
+
+  it('keeps a session signed in after the password reset', async () => {
+    mockAuth.mockResolvedValue({ user: { id: 'user-1', authTime: 3_000 } });
+    mockUserFindUnique.mockResolvedValue({
+      role: 'USER',
+      blockedAt: null,
+      passwordChangedAt: new Date(2_000),
+    });
+    expect(await getActiveSessionUser()).toEqual({ id: 'user-1', role: 'USER' });
   });
 });

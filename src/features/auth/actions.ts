@@ -213,7 +213,10 @@ export async function resetPasswordAction(
   const hashed = await bcrypt.hash(newPassword, 10);
   // Many-variants don't throw: a double submit finds no token, and a deleted account updates no row.
   const [updated] = await prisma.$transaction([
-    prisma.user.updateMany({ where: { email: record.email }, data: { password: hashed } }),
+    prisma.user.updateMany({
+      where: { email: record.email },
+      data: { password: hashed, passwordChangedAt: new Date() },
+    }),
     prisma.passwordResetToken.deleteMany({ where: { email: record.email } }),
   ]);
   if (updated.count === 0) return { error: 'invalid' };
