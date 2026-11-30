@@ -48,6 +48,14 @@ describe('HomePage', () => {
     expect(link).toHaveAttribute('href', '/signup');
   });
 
+  it('offers a "Log in" link to /login for returning users', async () => {
+    vi.mocked(auth).mockResolvedValue(null as never);
+    render(await HomePage(mockParams));
+    const link = screen.getByRole('link', { name: 'logIn' });
+    expect(link).toHaveAttribute('href', '/login');
+    expect(link.parentElement).toHaveTextContent('haveAccount logIn');
+  });
+
   it('shows "Browse the catalog" link pointing to /catalog', async () => {
     vi.mocked(auth).mockResolvedValue(null as never);
     render(await HomePage(mockParams));

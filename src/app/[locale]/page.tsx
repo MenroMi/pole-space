@@ -47,6 +47,12 @@ export default async function HomePage({ params: _params }: Props) {
           </Link>
         </div>
         <p className={styles.formHint}>{t('hint')}</p>
+        <p className={styles.signIn}>
+          {t('haveAccount')}{' '}
+          <Link href="/login" className={styles.signInLink}>
+            {t('logIn')}
+          </Link>
+        </p>
       </main>
 
       <footer className={styles.footer}>
