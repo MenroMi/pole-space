@@ -10,6 +10,8 @@ const REQUIRED_KEYS = [
   'auth.errors.generic',
   'auth.verifyEmail.unavailableHeading',
   'auth.verifyEmail.unavailableBody',
+  'auth.verifyEmail.rateLimitedHeading',
+  'auth.verifyEmail.rateLimitedBody',
 ];
 
 function lookup(messages: unknown, path: string): unknown {

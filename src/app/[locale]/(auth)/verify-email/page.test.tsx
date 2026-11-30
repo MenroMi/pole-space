@@ -49,3 +49,14 @@ describe('VerifyEmailPage email param', () => {
     expect(mockFindUser).not.toHaveBeenCalled();
   });
 });
+
+describe('VerifyEmailPage rate-limited error', () => {
+  it('shows a too-many-requests message instead of redirecting to signup', async () => {
+    const page = await VerifyEmailPage({
+      searchParams: Promise.resolve({ error: 'rate-limited' }),
+    });
+    const html = JSON.stringify(page);
+    expect(html).toContain('rateLimitedHeading');
+    expect(html).toContain('rateLimitedBody');
+  });
+});
