@@ -133,8 +133,8 @@
   "catalog": {
     "title": "move gallery",
     "moveCount": "Catalog · {count} moves",
-    "tagline": "Every move,",
-    "taglineHighlight": "indexed.",
+    "tagline": "Every move.",
+    "taglineHighlight": "One space",
     "empty": "No moves match your filters.",
     "filters": {
       "label": "Catalog filters",
