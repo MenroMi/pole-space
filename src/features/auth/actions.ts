@@ -9,9 +9,16 @@ import { z } from 'zod';
 import { checkedLocale, defaultLocale } from '@/i18n/routing';
 import type { Locale } from '@/i18n/routing';
 import { signIn } from '@/shared/lib/auth';
-import { SERVICE_UNAVAILABLE } from '@/shared/lib/error-codes';
+import { getClientIp } from '@/shared/lib/client-ip';
+import { SERVICE_UNAVAILABLE, TOO_MANY_REQUESTS } from '@/shared/lib/error-codes';
 import { prisma } from '@/shared/lib/prisma';
-import { signupRatelimit, resendRatelimit, forgotPasswordRatelimit } from '@/shared/lib/ratelimit';
+import {
+  emailStatusRatelimit,
+  forgotPasswordRatelimit,
+  resendRatelimit,
+  resetPasswordRatelimit,
+  signupRatelimit,
+} from '@/shared/lib/ratelimit';
 
 import { RESEND_COOLDOWN_MS } from './lib/cooldown-config';
 import { sendVerificationEmail } from './lib/email';
@@ -23,17 +30,14 @@ import {
   deleteResetToken,
 } from './lib/reset-tokens';
 import { generateVerificationToken, deleteUserTokens } from './lib/tokens';
-import { applyPasswordComplexity, signupSchema } from './lib/validation';
+import { applyPasswordComplexity, emailSchema, loginSchema, signupSchema } from './lib/validation';
 import type { SignupFormData, LoginFormData } from './lib/validation';
 
 export async function signupAction(data: SignupFormData) {
-  const ip =
-    (await headers()).get('x-forwarded-for')?.split(',')[0].trim() ??
-    process.env.RATELIMIT_FALLBACK_IP ??
-    '';
+  const ip = getClientIp(await headers());
   const limit = await signupRatelimit.limit(ip);
   if (limit.unavailable) return { error: SERVICE_UNAVAILABLE };
-  if (!limit.success) return { error: 'Too many requests' };
+  if (!limit.success) return { error: TOO_MANY_REQUESTS };
 
   const parsed = signupSchema.safeParse(data);
   if (!parsed.success) return { error: 'Invalid input' };
@@ -69,11 +73,15 @@ export async function signupAction(data: SignupFormData) {
 }
 
 export async function loginAction(data: LoginFormData) {
+  // Server actions can be called with any payload, so malformed input gets the usual error, not a 500.
+  const parsed = loginSchema.safeParse(data);
+  if (!parsed.success) return { error: 'Invalid credentials' };
+  const { email, password } = parsed.data;
   const locale = checkedLocale(await getLocale());
   try {
     await signIn('credentials', {
-      email: data.email,
-      password: data.password,
+      email,
+      password,
       redirectTo: `/${locale}/catalog`,
     });
   } catch (error) {
@@ -81,7 +89,7 @@ export async function loginAction(data: LoginFormData) {
       const cause = error.cause as { err?: Error } | undefined;
       const message = cause?.err?.message ?? 'Invalid credentials';
       if (message === 'Please verify your email first') {
-        return { error: message, email: data.email };
+        return { error: message, email };
       }
       return { error: message };
     }
@@ -89,9 +97,12 @@ export async function loginAction(data: LoginFormData) {
   }
 }
 
-export async function resendVerificationAction(email: string) {
-  const limit = await resendRatelimit.limit(email);
+export async function resendVerificationAction(rawEmail: string) {
   const locale = checkedLocale(await getLocale());
+  const parsed = emailSchema.safeParse(rawEmail);
+  if (!parsed.success) redirect(`/${locale}/verify-email?error=invalid`);
+  const email = parsed.data;
+  const limit = await resendRatelimit.limit(email);
   if (limit.unavailable) redirect(`/${locale}/verify-email?error=unavailable`);
   if (!limit.success) redirect(`/${locale}/verify-email?error=rate-limited`);
 
@@ -120,15 +131,21 @@ export async function resendVerificationAction(email: string) {
   redirect(`/${locale}/verify-email?sent=true&email=${encodeURIComponent(email)}`);
 }
 
-export async function checkEmailVerifiedAction(email: string): Promise<boolean> {
+// Unknown, unverified, invalid and throttled emails all get `false`; the per-IP limit slows bulk probing for verified ones.
+export async function checkEmailVerifiedAction(rawEmail: string): Promise<boolean> {
+  const parsed = emailSchema.safeParse(rawEmail);
+  if (!parsed.success) return false;
+  const { success } = await emailStatusRatelimit.limit(getClientIp(await headers()));
+  if (!success) return false;
+
   const user = await prisma.user.findUnique({
-    where: { email },
+    where: { email: parsed.data },
     select: { emailVerified: true },
   });
   return user !== null && user.emailVerified !== null;
 }
 
-const forgotPasswordSchema = z.object({ email: z.string().email() });
+const forgotPasswordSchema = z.object({ email: emailSchema });
 
 const resetPasswordSchema = z
   .string()
@@ -139,10 +156,7 @@ const resetPasswordSchema = z
 export async function forgotPasswordAction(
   email: string,
 ): Promise<{ sent: true } | { error: string }> {
-  const ip =
-    (await headers()).get('x-forwarded-for')?.split(',')[0].trim() ??
-    process.env.RATELIMIT_FALLBACK_IP ??
-    '';
+  const ip = getClientIp(await headers());
   const limit = await forgotPasswordRatelimit.limit(ip);
   // Unlike the silent rate-limit path, this leaks nothing about the account: it fails before any lookup.
   if (limit.unavailable) return { error: SERVICE_UNAVAILABLE };
@@ -151,8 +165,9 @@ export async function forgotPasswordAction(
   const parsed = forgotPasswordSchema.safeParse({ email });
   if (!parsed.success) return { error: 'Invalid email' };
 
+  const { email: normalizedEmail } = parsed.data;
   const user = await prisma.user.findUnique({
-    where: { email },
+    where: { email: normalizedEmail },
     select: { id: true, password: true },
   });
 
@@ -160,11 +175,11 @@ export async function forgotPasswordAction(
 
   const locale = checkedLocale(await getLocale());
 
-  await deleteResetTokensByEmail(email);
-  const token = await generateResetToken(email, locale);
+  await deleteResetTokensByEmail(normalizedEmail);
+  const token = await generateResetToken(normalizedEmail, locale);
 
   try {
-    await sendPasswordResetEmail(email, token, locale);
+    await sendPasswordResetEmail(normalizedEmail, token, locale);
   } catch (err) {
     console.error('[forgotPasswordAction] email send failed:', err);
     await deleteResetToken(token);
@@ -178,6 +193,10 @@ export async function resetPasswordAction(
   token: string,
   newPassword: string,
 ): Promise<{ error: string }> {
+  const limit = await resetPasswordRatelimit.limit(getClientIp(await headers()));
+  if (limit.unavailable) return { error: SERVICE_UNAVAILABLE };
+  if (!limit.success) return { error: TOO_MANY_REQUESTS };
+
   const passwordResult = resetPasswordSchema.safeParse(newPassword);
   if (!passwordResult.success) return { error: 'Invalid password' };
 
@@ -188,8 +207,12 @@ export async function resetPasswordAction(
   const tokenLocale = (record.locale ?? defaultLocale) as Locale;
 
   const hashed = await bcrypt.hash(newPassword, 10);
-  await prisma.user.update({ where: { email: record.email }, data: { password: hashed } });
-  await deleteResetToken(token);
+  // Many-variants don't throw: a double submit finds no token, and a deleted account updates no row.
+  const [updated] = await prisma.$transaction([
+    prisma.user.updateMany({ where: { email: record.email }, data: { password: hashed } }),
+    prisma.passwordResetToken.deleteMany({ where: { email: record.email } }),
+  ]);
+  if (updated.count === 0) return { error: 'invalid' };
 
   redirect(`/${tokenLocale}/login?reset=true`);
 }

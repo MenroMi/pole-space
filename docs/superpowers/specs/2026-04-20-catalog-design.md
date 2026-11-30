@@ -1,5 +1,7 @@
 # Catalog UI Design — Kinetic Gallery
 
+**Status:** Implemented
+
 ## Overview
 
 Public catalog page displaying pole dance moves with hierarchical filters (category + difficulty), full-text search, and infinite scroll. First page rendered server-side (RSC); subsequent pages fetched client-side via IntersectionObserver.

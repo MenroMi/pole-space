@@ -93,6 +93,18 @@ describe('LoginForm', () => {
     expect(await screen.findByText('serviceUnavailable')).toBeInTheDocument();
   });
 
+  it('translates the rate-limit error instead of showing the raw code', async () => {
+    mockLoginAction.mockResolvedValue({ error: 'TooManyRequests' });
+    const user = userEvent.setup();
+    render(<LoginForm />);
+
+    await user.type(screen.getByLabelText(/email/i), 'a@b.com');
+    await user.type(screen.getByPlaceholderText('••••••••'), 'password123');
+    await user.click(screen.getByRole('button', { name: 'submit' }));
+
+    expect(await screen.findByText('tooManyRequests')).toBeInTheDocument();
+  });
+
   it('displays server error returned from loginAction', async () => {
     mockLoginAction.mockResolvedValue({ error: 'Invalid credentials' });
     const user = userEvent.setup();

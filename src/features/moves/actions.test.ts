@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 vi.mock('@/shared/lib/prisma', () => ({
   prisma: {
     move: { findUnique: vi.fn() },
-    userFavourite: { findMany: vi.fn() },
+    userFavourite: { findFirst: vi.fn() },
     userProgress: { findFirst: vi.fn() },
   },
 }));
@@ -14,15 +14,15 @@ vi.mock('@/shared/lib/localize', () => ({
 }));
 
 import { prisma } from '@/shared/lib/prisma';
-import { getMoveByIdAction } from './actions';
+import { getMoveByIdAction, getMoveUserState } from './actions';
 
 const mockFindUnique = prisma.move.findUnique as ReturnType<typeof vi.fn>;
-const mockFavouriteFindMany = prisma.userFavourite.findMany as ReturnType<typeof vi.fn>;
+const mockFavouriteFindFirst = prisma.userFavourite.findFirst as ReturnType<typeof vi.fn>;
 const mockProgressFindFirst = prisma.userProgress.findFirst as ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockFavouriteFindMany.mockResolvedValue([]);
+  mockFavouriteFindFirst.mockResolvedValue(null);
   mockProgressFindFirst.mockResolvedValue(null);
 });
 
@@ -36,26 +36,8 @@ describe('getMoveByIdAction', () => {
 
   it('returns null when move is not found', async () => {
     mockFindUnique.mockResolvedValue(null);
-    const result = await getMoveByIdAction('move-1', 'pl', 'user-1');
-    expect(result).toBeNull();
-    expect(mockFavouriteFindMany).not.toHaveBeenCalled();
-  });
-
-  it('returns move with favourites when userId provided', async () => {
-    mockFindUnique.mockResolvedValue(move);
-    mockFavouriteFindMany.mockResolvedValue([{ id: 'fav-1', userId: 'user-1', moveId: 'move-1' }]);
-    const result = await getMoveByIdAction('move-1', 'pl', 'user-1');
-    expect(mockFavouriteFindMany).toHaveBeenCalledWith({
-      where: { userId: 'user-1', moveId: 'move-1' },
-    });
-    expect(result?.favourites).toHaveLength(1);
-  });
-
-  it('returns move with empty favourites array when no userId', async () => {
-    mockFindUnique.mockResolvedValue(move);
     const result = await getMoveByIdAction('move-1', 'pl');
-    expect(mockFavouriteFindMany).not.toHaveBeenCalled();
-    expect(result?.favourites).toEqual([]);
+    expect(result).toBeNull();
   });
 
   it('returns stepsData as StepItem array', async () => {
@@ -68,30 +50,6 @@ describe('getMoveByIdAction', () => {
     mockFindUnique.mockResolvedValue({ ...move, stepsData: null });
     const result = await getMoveByIdAction('move-1', 'pl');
     expect(result?.stepsData).toEqual([]);
-  });
-
-  it('returns currentProgress: null when no userId provided', async () => {
-    mockFindUnique.mockResolvedValue(move);
-    const result = await getMoveByIdAction('move-1', 'pl');
-    expect(result?.currentProgress).toBeNull();
-    expect(mockProgressFindFirst).not.toHaveBeenCalled();
-  });
-
-  it('returns currentProgress: null when no UserProgress record exists', async () => {
-    mockFindUnique.mockResolvedValue(move);
-    const result = await getMoveByIdAction('move-1', 'pl', 'user-1');
-    expect(result?.currentProgress).toBeNull();
-    expect(mockProgressFindFirst).toHaveBeenCalledWith({
-      where: { userId: 'user-1', moveId: 'move-1' },
-    });
-  });
-
-  it('returns currentProgress from UserProgress record', async () => {
-    mockFindUnique.mockResolvedValue(move);
-    mockFavouriteFindMany.mockResolvedValue([]);
-    mockProgressFindFirst.mockResolvedValue({ status: 'IN_PROGRESS' });
-    const result = await getMoveByIdAction('move-1', 'pl', 'user-1');
-    expect(result?.currentProgress).toBe('IN_PROGRESS');
   });
 
   it('filters out invalid entries from stepsData', async () => {
@@ -112,5 +70,31 @@ describe('getMoveByIdAction', () => {
       { text: 'Valid step' },
       { text: 'Another valid', timestamp: 5 },
     ]);
+  });
+});
+
+describe('getMoveUserState', () => {
+  it('reports no favourite and no progress when the user has none', async () => {
+    await expect(getMoveUserState('move-1', 'user-1')).resolves.toEqual({
+      isFavourited: false,
+      currentProgress: null,
+    });
+    expect(mockFavouriteFindFirst).toHaveBeenCalledWith({
+      where: { userId: 'user-1', moveId: 'move-1' },
+      select: { id: true },
+    });
+    expect(mockProgressFindFirst).toHaveBeenCalledWith({
+      where: { userId: 'user-1', moveId: 'move-1' },
+      select: { status: true },
+    });
+  });
+
+  it("returns the user's favourite and progress status", async () => {
+    mockFavouriteFindFirst.mockResolvedValue({ id: 'fav-1' });
+    mockProgressFindFirst.mockResolvedValue({ status: 'IN_PROGRESS' });
+    await expect(getMoveUserState('move-1', 'user-1')).resolves.toEqual({
+      isFavourited: true,
+      currentProgress: 'IN_PROGRESS',
+    });
   });
 });

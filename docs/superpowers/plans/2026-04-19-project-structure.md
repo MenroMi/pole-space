@@ -1,5 +1,7 @@
 # Project Structure Implementation Plan
 
+> **Status:** Implemented. Historical plan: its checkboxes were not kept up to date.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Scaffold the full project structure for pole-dance-catalog: Next.js init, configs, Prisma schema, auth, shared libs, feature shells, and App Router pages.

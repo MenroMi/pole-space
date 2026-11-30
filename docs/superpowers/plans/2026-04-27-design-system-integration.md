@@ -1,5 +1,7 @@
 # Design System Integration Plan
 
+> **Status:** Implemented. Historical plan: its checkboxes were not kept up to date.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Integrate the "Pole Space / Kinetic Gallery" design system into the production Next.js app, page by page, with user sign-off before each section.

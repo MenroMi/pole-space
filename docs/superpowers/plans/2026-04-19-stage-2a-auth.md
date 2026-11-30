@@ -1,5 +1,7 @@
 # Stage 2A: Authentication Implementation Plan
 
+> **Status:** Implemented. Historical plan: its checkboxes were not kept up to date.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Implement full authentication: email/password signup with Resend email verification, credentials login with emailVerified check, OAuth redirect, route protection middleware, and RHF+Zod forms.

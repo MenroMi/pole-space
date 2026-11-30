@@ -1,5 +1,7 @@
 # UI Responsiveness (Navigation & Pending Feedback) Implementation Plan
 
+> **Status:** Implemented. Historical plan: its checkboxes were not kept up to date.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Remove the silent gap between a click and visible feedback — add instant route loading skeletons, a global navigation progress bar, and pending feedback for catalog filters/search.

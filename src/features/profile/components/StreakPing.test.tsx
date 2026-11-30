@@ -39,8 +39,7 @@ describe('StreakPing', () => {
     vi.mocked(useSession).mockReturnValue({ status: 'authenticated' } as never);
     render(<StreakPing />);
     expect(recordStreakActivityAction).toHaveBeenCalledTimes(1);
-    const [todayArg, tzArg] = vi.mocked(recordStreakActivityAction).mock.calls[0];
-    expect(todayArg).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    const [tzArg] = vi.mocked(recordStreakActivityAction).mock.calls[0];
     expect(typeof tzArg).toBe('string');
     expect(tzArg.length).toBeGreaterThan(0);
   });

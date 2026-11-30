@@ -2,7 +2,7 @@
 
 **Date:** 2026-05-29
 **Branch:** `worktree-feat+profile-completeness`
-**Status:** Approved, ready for implementation plan
+**Status:** Implemented
 
 ## Summary
 
@@ -222,9 +222,9 @@ Out of scope for tests: e2e (Playwright not set up), load testing (race safety a
 
 ## Migration & rollout
 
-1. `yarn prisma migrate dev --name add_user_streak_fields`
-2. `yarn typecheck && yarn lint && yarn test --run` — all clean.
-3. `yarn build` — no CSS / type errors.
+1. `npx prisma migrate dev --name add_user_streak_fields`
+2. `npm run typecheck && npm run lint && npm run test:run` — all clean.
+3. `npm run build` — no CSS / type errors.
 4. Manual smoke: load `/profile` as authenticated user → 4th card shows `1` after first ping; refresh → still `1` (dedupe); change browser TZ via DevTools → check streak doesn't desync.
 5. Merge → main rebuilds → all existing users start their streak from 0 on next visit.
 

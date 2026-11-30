@@ -1,5 +1,7 @@
 # Catalog Empty State Implementation Plan
 
+> **Status:** Implemented. Historical plan: its checkboxes were not kept up to date.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Show an empty state inside `MoveGrid` when filtered results are empty. No button — the aside panel already has "Clear filters".

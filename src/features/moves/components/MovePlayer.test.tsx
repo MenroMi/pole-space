@@ -63,7 +63,7 @@ const baseProps = {
   difficulty: 'BEGINNER' as const,
   description: 'A graceful spinning move.',
   tags: [] as { id: string; name: string; nameEn: string; color: string | null }[],
-  category: 'spins',
+  category: 'SPINS' as const,
   poleTypes: [] as import('@prisma/client').PoleType[],
   moveId: 'move-1',
   isFavourited: false,

@@ -1,5 +1,7 @@
 # Progress Page Implementation Plan
 
+> **Status:** Implemented. Historical plan: its checkboxes were not kept up to date.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Build a three-tab Progress page (In Progress / Want to Learn / Learned) with optimistic status changes, replacing the current redirect stub.

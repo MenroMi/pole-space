@@ -1,5 +1,7 @@
 # Password Reset Design
 
+**Status:** Implemented
+
 ## Goal
 
 Allow users with credentials accounts to reset their password via email link. Unknown emails get the same response as known ones — no account existence leak.

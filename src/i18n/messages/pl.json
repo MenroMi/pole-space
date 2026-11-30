@@ -80,7 +80,9 @@
       "emailPlaceholder": "twoj@email.com",
       "sending": "wysyłanie...",
       "unavailableHeading": "chwilowo niedostępne.",
-      "unavailableBody": "nie możemy teraz zweryfikować twojego e-maila. napisz do nas na support@pole-space.com."
+      "unavailableBody": "nie możemy teraz zweryfikować twojego e-maila. napisz do nas na support@pole-space.com.",
+      "rateLimitedHeading": "zbyt wiele prób.",
+      "rateLimitedBody": "wysłaliśmy już zbyt wiele e-maili weryfikacyjnych. odczekaj godzinę i spróbuj ponownie."
     },
     "forgotPassword": {
       "heading": "zresetuj hasło.",

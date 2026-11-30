@@ -85,4 +85,42 @@ describe('ResetPasswordForm', () => {
 
     expect(await screen.findByText('invalidToken', { exact: false })).toBeInTheDocument();
   });
+
+  it('shows the service message without the new-link CTA when the action is throttled', async () => {
+    mockAction.mockResolvedValue({ error: 'TooManyRequests' });
+    const user = userEvent.setup();
+    render(<ResetPasswordForm token="valid-token" />);
+
+    await user.type(screen.getByLabelText('passwordLabel'), 'NewPass1!');
+    await user.type(screen.getByLabelText('confirmPasswordLabel'), 'NewPass1!');
+    await user.click(screen.getByRole('button', { name: 'submit' }));
+
+    expect(await screen.findByText('tooManyRequests')).toBeInTheDocument();
+    expect(screen.queryByText('requestNewLink')).not.toBeInTheDocument();
+  });
+
+  it('shows the service-unavailable message', async () => {
+    mockAction.mockResolvedValue({ error: 'ServiceUnavailable' });
+    const user = userEvent.setup();
+    render(<ResetPasswordForm token="valid-token" />);
+
+    await user.type(screen.getByLabelText('passwordLabel'), 'NewPass1!');
+    await user.type(screen.getByLabelText('confirmPasswordLabel'), 'NewPass1!');
+    await user.click(screen.getByRole('button', { name: 'submit' }));
+
+    expect(await screen.findByText('serviceUnavailable')).toBeInTheDocument();
+  });
+
+  it('shows a generic error, not the token CTA, for an unexpected error', async () => {
+    mockAction.mockResolvedValue({ error: 'Invalid password' });
+    const user = userEvent.setup();
+    render(<ResetPasswordForm token="valid-token" />);
+
+    await user.type(screen.getByLabelText('passwordLabel'), 'NewPass1!');
+    await user.type(screen.getByLabelText('confirmPasswordLabel'), 'NewPass1!');
+    await user.click(screen.getByRole('button', { name: 'submit' }));
+
+    expect(await screen.findByText('generic')).toBeInTheDocument();
+    expect(screen.queryByText('requestNewLink')).not.toBeInTheDocument();
+  });
 });

@@ -1,5 +1,7 @@
 # Day Streak Implementation Plan
 
+> **Status:** Implemented. Historical plan: its checkboxes were not kept up to date.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Replace the hardcoded "Training Sessions" stat-card stub with a working Day Streak counter (current + longest), driven by a client `StreakPing` component that calls an idempotent server action on visit. Also remove the unused hardcoded "Elite Member" badge.

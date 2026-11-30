@@ -6,7 +6,9 @@ import Facebook from 'next-auth/providers/facebook';
 import Google from 'next-auth/providers/google';
 
 import { authBaseConfig } from './auth.config';
-import { SERVICE_UNAVAILABLE } from './error-codes';
+import { SERVICE_UNAVAILABLE, TOO_MANY_REQUESTS } from './error-codes';
+import { normalizeEmail } from './normalize-email';
+import { getOAuthPicture } from './oauth-picture';
 import { prisma } from './prisma';
 import { signinRatelimit } from './ratelimit';
 
@@ -19,8 +21,14 @@ export const authConfig = {
     // Our schema uses firstName instead of the standard NextAuth 'name' field
     createUser: (user: Parameters<NonNullable<typeof baseAdapter.createUser>>[0]) => {
       const { name, ...rest } = user;
-      return baseAdapter.createUser!({ ...rest, firstName: name ?? null } as typeof user);
+      return baseAdapter.createUser!({
+        ...rest,
+        email: normalizeEmail(rest.email),
+        firstName: name ?? null,
+      } as typeof user);
     },
+    // OAuth providers may return a mixed-case email; without this it misses the lowercased row and creates a duplicate.
+    getUserByEmail: (email: string) => baseAdapter.getUserByEmail!(normalizeEmail(email)),
   },
   providers: [
     Google({
@@ -39,13 +47,12 @@ export const authConfig = {
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) return null;
 
-        const limit = await signinRatelimit.limit(credentials.email as string);
+        const email = normalizeEmail(credentials.email as string);
+        const limit = await signinRatelimit.limit(email);
         if (limit.unavailable) throw new Error(SERVICE_UNAVAILABLE);
-        if (!limit.success) throw new Error('Too many login attempts. Please try again later.');
+        if (!limit.success) throw new Error(TOO_MANY_REQUESTS);
 
-        const user = await prisma.user.findUnique({
-          where: { email: credentials.email as string },
-        });
+        const user = await prisma.user.findUnique({ where: { email } });
 
         if (!user) throw new Error("We couldn't find your account. Try signing up.");
         if (user.blockedAt) throw new Error('AccountBlocked');
@@ -61,9 +68,10 @@ export const authConfig = {
     ...authBaseConfig.callbacks,
     async signIn({ user, account, profile }) {
       if ((account?.type === 'oidc' || account?.type === 'oauth') && user.email) {
+        const email = normalizeEmail(user.email);
         try {
           const existing = await prisma.user.findUnique({
-            where: { email: user.email },
+            where: { email },
             select: { firstName: true, image: true, blockedAt: true },
           });
           if (existing?.blockedAt) return '/login?error=AccountBlocked';
@@ -72,16 +80,10 @@ export const authConfig = {
             if (!existing.firstName && profile?.name) {
               updates.firstName = profile.name;
             }
-            const rawPicture = (profile as { picture?: unknown } | undefined)?.picture;
-            const picture =
-              typeof rawPicture === 'string'
-                ? rawPicture
-                : rawPicture !== null && typeof rawPicture === 'object' && 'data' in rawPicture
-                  ? (rawPicture as { data?: { url?: string } }).data?.url
-                  : undefined;
+            const picture = getOAuthPicture(profile);
             if (picture && !existing.image) updates.image = picture;
             if (Object.keys(updates).length > 0) {
-              await prisma.user.update({ where: { email: user.email }, data: updates });
+              await prisma.user.update({ where: { email }, data: updates });
             }
           }
         } catch (err) {

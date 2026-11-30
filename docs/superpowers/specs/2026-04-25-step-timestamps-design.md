@@ -1,5 +1,7 @@
 # Step Timestamps Design
 
+**Status:** Implemented
+
 ## Worktree
 
 Existing worktree: `feature/move-detail`.

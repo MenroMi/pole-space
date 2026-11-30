@@ -1,5 +1,7 @@
 # Profile: Progress "Coming Soon" Design
 
+**Status:** Superseded by the Progress page (`2026-04-30-progress-page` plan).
+
 ## Scope
 
 Mark the Progress feature as unavailable until properly implemented.

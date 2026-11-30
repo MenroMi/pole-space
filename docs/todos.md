@@ -22,16 +22,32 @@ Work top-down, one task at a time. Size: XS < S < M. 👤 = manual (dashboard), 
 
 ### P2 — hardening
 
-- [ ] **11. Auth hardening** — normalize email `.trim().toLowerCase()` in zod schemas (check prod for case-duplicates first); `checkEmailVerifiedAction` — rate limit + uniform response (account enumeration); `resetPasswordAction` — rate limit + `$transaction` with `deleteMany` (concurrent submits → 500). — M
-- [ ] **12. Misc correctness** — `revalidatePath` calls in `src/features/profile/actions.ts` lack the `[locale]` segment (no-op); Day Streak `today`/`timezone` validated server-side (see "Day Streak — client-trusted day boundary"); `serverActions.bodySizeLimit` 5mb → 6mb (multipart overhead); `getMoveByIdAction` trusts caller `userId` in a `'use server'` file → make server-only. — S/M
+- [x] **11. Auth hardening** ✅ branch `feat/minor-fixes-29-11-26` — emails trimmed + lowercased (`emailSchema`, `src/shared/lib/normalize-email.ts`) on sign-in, sign-up, resend, forgot, verify-email page; data migration `20261129000000_normalize_emails` lowercases stored emails — **before deploying it**, run `SELECT lower(trim(email)), count(*) FROM "User" GROUP BY 1 HAVING count(*) > 1;` on dev and prod; for any hit keep the verified or OAuth-linked row, delete unverified duplicates, never keep a password from an unverified row; if a deploy already failed on it, fix the rows and run `npx prisma migrate resolve --rolled-back 20261129000000_normalize_emails`; `checkEmailVerifiedAction` validates, rate-limits per IP (`rl:emailstatus`, 30/min) and answers `false` for every non-verified case; `resetPasswordAction` rate-limited (`rl:resetpw`) + `$transaction` with `deleteMany`. Was: — normalize email `.trim().toLowerCase()` in zod schemas (check prod for case-duplicates first); `checkEmailVerifiedAction` — rate limit + uniform response (account enumeration); `resetPasswordAction` — rate limit + `$transaction` with `deleteMany` (concurrent submits → 500). — M
+- [x] **12. Misc correctness** ✅ branch `feat/minor-fixes-29-11-26` — profile `revalidatePath` now per locale (`/pl/…`, `/en/…`); streak day derived server-side from the IANA zone (`localDateIn`), client sends only the zone; `bodySizeLimit` 6mb; `src/features/moves/actions.ts` is `server-only`, user state split into `getMoveUserState`. Was: — `revalidatePath` calls in `src/features/profile/actions.ts` lack the `[locale]` segment (no-op); Day Streak `today`/`timezone` validated server-side (see "Day Streak — client-trusted day boundary"); `serverActions.bodySizeLimit` 5mb → 6mb (multipart overhead); `getMoveByIdAction` trusts caller `userId` in a `'use server'` file → make server-only. — S/M
 
 ### P3 — cleanup
 
-- [ ] **13. Dead code / duplication** — remove unused `src/app/api/moves/route.ts`; dedupe `x-forwarded-for` IP parsing (4 copies) and OAuth picture parsing (`auth.ts` / `auth.config.ts`); move page fetches the move twice (`cache` only used by metadata); redundant `@@unique([identifier, token])`; lint warning `src/test-setup.ts:1`; prettier on `prisma/promote.ts` + `specs/2026-05-30-dev-prod-environments-design.md`. — S
-- [ ] **14. Docs** — README is create-next-app boilerplate (yarn/pnpm/bun, no setup); `yarn` in `specs/2026-05-29-day-streak-design.md` + this file; `middleware.ts` → `src/proxy.ts`; paths missing `[locale]`; stale/duplicate items in this file (Elite Member, related moves `orderBy`, Facebook picture, `localizeMove` casts, "in progress"/"not merged" labels); plan checkboxes + spec status headers; commit hash `5392a59` → `218fae8`; `vitest.config.ts` should also exclude `.claude/worktrees/**`. — M
+- [x] **13. Dead code / duplication** ✅ branch `feat/minor-fixes-29-11-26` — removed `src/app/api/moves/route.ts`; `getClientIp` (`src/shared/lib/client-ip.ts`) and `getOAuthPicture` (`src/shared/lib/oauth-picture.ts`); move page reads the move once via `cache`. Kept `@@unique([identifier, token])`: `@auth/prisma-adapter`'s `useVerificationToken` queries `identifier_token`. Lint warning and `prisma/promote.ts` no longer exist (promote.ts → task 9). Was: — remove unused `src/app/api/moves/route.ts`; dedupe `x-forwarded-for` IP parsing (4 copies) and OAuth picture parsing (`auth.ts` / `auth.config.ts`); move page fetches the move twice (`cache` only used by metadata); redundant `@@unique([identifier, token])`; lint warning `src/test-setup.ts:1`; prettier on `prisma/promote.ts` + `specs/2026-05-30-dev-prod-environments-design.md`. — S
+- [x] **14. Docs** ✅ branch `feat/minor-fixes-29-11-26` — real README; yarn → npm; `middleware.ts` → `src/proxy.ts`; `[locale]` paths; stale duplicates closed; plans/specs got a `Status` line instead of re-ticking checkboxes; `218fae8`; vitest excludes `.claude/worktrees/**`. Was: — README is create-next-app boilerplate (yarn/pnpm/bun, no setup); `yarn` in `specs/2026-05-29-day-streak-design.md` + this file; `middleware.ts` → `src/proxy.ts`; paths missing `[locale]`; stale/duplicate items in this file (Elite Member, related moves `orderBy`, Facebook picture, `localizeMove` casts, "in progress"/"not merged" labels); plan checkboxes + spec status headers; commit hash `5392a59` → `218fae8`; `vitest.config.ts` should also exclude `.claude/worktrees/**`. — M
 - [x] **15. Forgot-password form: raw i18n key + no error feedback** ✅ with task 4 — `expiredAlert` moved to `auth.forgotPassword`; form shows `ServiceUnavailable` / generic errors; `src/i18n/messages/messages.test.ts` asserts required keys against real messages. — XS
-- [ ] **24. i18n keys are not type-checked** (`src/i18n/types.ts`) — it augments `IntlMessages` (next-intl v3); v4 reads `declare module 'next-intl' { interface AppConfig { Messages: typeof pl } }`, so `t('wrong.key')` compiles (that's how #15 slipped through). Switch to `AppConfig` and fix whatever `tsc` surfaces. — S
-- [ ] **25. Login rate-limit message is not translated** — `src/shared/lib/auth.ts` throws `'Too many login attempts. Please try again later.'`, which is missing from `CRED_ERROR_MAP` in `LoginForm.tsx` → raw English text on `/pl/login`. Shared error-code constant + `auth.errors.*` key + test. — XS
+- [x] **24. i18n keys are not type-checked** ✅ branch `feat/minor-fixes-29-11-26` — `AppConfig` augmentation; `RawMove.category` typed as the `Category` enum so `category.${…}` keys check. (`src/i18n/types.ts`) — it augments `IntlMessages` (next-intl v3); v4 reads `declare module 'next-intl' { interface AppConfig { Messages: typeof pl } }`, so `t('wrong.key')` compiles (that's how #15 slipped through). Switch to `AppConfig` and fix whatever `tsc` surfaces. — S
+- [x] **25. Login rate-limit message is not translated** ✅ branch `feat/minor-fixes-29-11-26` — `TOO_MANY_REQUESTS` error code (sign-in, sign-up, reset) mapped to `auth.errors.tooManyRequests`. — `src/shared/lib/auth.ts` throws `'Too many login attempts. Please try again later.'`, which is missing from `CRED_ERROR_MAP` in `LoginForm.tsx` → raw English text on `/pl/login`. Shared error-code constant + `auth.errors.*` key + test. — XS
+- [ ] **26. Missing move returns HTTP 200 instead of 404** (`src/app/[locale]/(main)/moves/[id]/`) — `loading.tsx` streams the response (status 200 already sent) before `notFound()` runs, so a missing move shows the not-found page with `noindex` but HTTP 200 (bots, monitoring). Options: drop `loading.tsx` for this route, or check the move exists before streaming starts; read Next 16 docs on `notFound` + streaming first. — S
+- [ ] **27. Account enumeration via sign-in and verify-email** (review 2026-11-29) — `authorize` throws distinct errors for unknown / no-password / wrong-password; `/verify-email?email=` redirects differently for unknown vs verified vs unverified with no rate limit; `resendVerificationAction` and sign-up ("Email already in use") leak too. Make the pre-password errors one generic code, rate-limit or cookie-bind the verify-email lookup, move the pending email out of the URL (it also lands in logs/history). Overlaps task 7 (also untranslated "We couldn't find your account"). — M
+- [ ] **28. Sign-in rate limit is per email only** (review 2026-11-29) — no per-IP bucket, so password spraying is unthrottled, and 10 bad attempts lock the real owner out (fail-closed). Add `rl:signin-ip` before the per-email check, or key per-email on `email+ip`. — S
+- [ ] **29. `getClientIp` trusts the first `x-forwarded-for` hop** (review 2026-11-29) — fine on Vercel (it overwrites the header); behind other proxies the client picks its bucket, and a missing header puts everyone in `''`. Prefer `x-real-ip` / `@vercel/functions` `ipAddress()`, warn when absent, check the Cloudflare → Vercel dev path. — S
+- [ ] **30. Password reset doesn't revoke existing sessions** (review 2026-11-29) — JWTs (7 days) survive a reset. Add `User.passwordChangedAt`, set it in the reset transaction, reject older tokens in `getActiveSessionUser`. — S/M
+- [ ] **31. Uploads: Vercel rejects bodies over 4.5 MB** (review 2026-11-29) — UI and server allow 5 MB, so 4.5–5 MB images fail with 413 before Next. Lower the checks to ~4 MB or use signed direct uploads to Cloudinary. — S
+- [ ] **32. `LoginForm.tsx` (≈300 lines) and `SignupForm.tsx` (≈350) exceed the 200-line component rule** — move the error maps into a hook/lib file and the OAuth buttons into their own component. `MovePlayer.tsx` (≈230) is over too. Planned as a separate branch. — S
+- [ ] **33. Auth form errors: a11y** (review 2026-11-29) — root alerts (`role="alert"`) aren't tied to the form (`aria-describedby` / `aria-errormessage`); after submit focus can drop to `<body>` because the submit button is `disabled` (use `aria-disabled` or move focus to the alert / "request a new link"); no axe tests (`vitest-axe`) for login, signup, reset in error states; check contrast of `text-red-400` and `text-red-400/80` on the auth background (WCAG 1.4.3, 4.5:1). — S
+- [ ] **34. Server actions throw 500 on non-string input** (review 2026-11-29) — `loginAction`, `resendVerificationAction` and the verify-email `?email=` array are fixed (PR #53); left: `resetPasswordAction` has no `typeof token === 'string'` check. — XS
+- [ ] **35. Small follow-up from review** (2026-11-29) — `vitest.config.ts` aliases `server-only` to `node_modules/next/dist/compiled/server-only/empty.js`, a Next-internal path that may move on upgrade. — XS
+
+### P4 — to check (lowest priority, from PR #53 review 2026-11-30)
+
+- [ ] **36. Re-check the "verify email first" sign-in path** — `authorize` throws `'Please verify your email first.'` (with a period), `loginAction` / `CRED_ERROR_MAP` compare without it, so unverified users get raw English and no resend link. Same bug as task 7 (P1); verify it's covered when 7 is done. — XS
+- [ ] **37. `rl:emailstatus` vs shared IPs** — verify-email polls `checkEmailVerifiedAction` every 5 s per tab (12/min) against a 30/min per-IP, fail-closed limit; behind an office / carrier NAT the auto-redirect can lag, and with Redis down it never fires. Check in practice; options: key on IP+email, raise the limit, poll every 10 s. — XS
+- [ ] **38. `localDateIn` relies on ICU `en-CA` formatting** (`src/features/profile/lib/streak.ts`) — on a Node build without full ICU the date may not be `YYYY-MM-DD`, `computeNewStreak` then throws and streaks silently stop. Verify on the Vercel runtime; option: build the string from `formatToParts`. — XS
 
 ### Product feedback (2026-11-22)
 
@@ -64,7 +80,7 @@ Three independent pieces, each squashed into one commit on the shared
 
 - **YouTube Shorts/live URLs** (`5c0ba0b`) — `extractVideoId` (`src/features/moves/lib/youtube.ts`) only matched `v=`/`youtu.be/`/`embed/`; `youtube.com/shorts/<id>` passed form validation but produced a `null` videoId → broken embed + thumbnails. Added `shorts/`, `live/`, `/v/` to the regex; unit tests cover all formats.
 - **Admin-selectable image focal point** (`4336485`) — admin drags a focal marker on the upload preview in `MoveModal` (with a live 4:5 crop preview). Stored as `Move.focalX`/`focalY` `Float @default(0.5)` (migration `20260630082336_add_move_focal_point`; center = prior behavior, no data migration). Applied via CSS `object-position` (helper `focalToObjectPosition`) over the existing `object-cover` everywhere the image is cropped — `MoveCard`, `MoveHero`, `RelatedMoves`. Spec/plan under `docs/superpowers/{specs,plans}/2026-06-30-image-focal-point*`.
-- **Instant navigation feedback (UI responsiveness)** (`5392a59`) — closes the silent gap between click and visible feedback. Per-segment `loading.tsx` skeletons (catalog / moves[id] / profile overview+progress+favourites+settings / admin), each mirroring its page's real block layout AND box sizes (real typography classes + inline shimmer → no CLS). Global `NavigationProgress` top bar (starts on internal `<a>` pathname-changing clicks; query/hash-only skipped; safety timeout; respects reduced-motion). Catalog filters/search: shared `useTransition` context dims the grid + shows a spinner only for search-originated pending (sidebar + mobile trigger). New shared `Skeleton`/`Spinner` primitives; `MoveModal` shimmer switched to `Skeleton`. Spec/plan under `docs/superpowers/{specs,plans}/2026-06-30-ui-responsiveness*`. 657 tests green. Two full-branch reviews resolved.
+- **Instant navigation feedback (UI responsiveness)** (`218fae8`) — closes the silent gap between click and visible feedback. Per-segment `loading.tsx` skeletons (catalog / moves[id] / profile overview+progress+favourites+settings / admin), each mirroring its page's real block layout AND box sizes (real typography classes + inline shimmer → no CLS). Global `NavigationProgress` top bar (starts on internal `<a>` pathname-changing clicks; query/hash-only skipped; safety timeout; respects reduced-motion). Catalog filters/search: shared `useTransition` context dims the grid + shows a spinner only for search-originated pending (sidebar + mobile trigger). New shared `Skeleton`/`Spinner` primitives; `MoveModal` shimmer switched to `Skeleton`. Spec/plan under `docs/superpowers/{specs,plans}/2026-06-30-ui-responsiveness*`. 657 tests green. Two full-branch reviews resolved.
 
 ## ⚠️ Known Bugs — High Priority
 
@@ -73,13 +89,13 @@ Three independent pieces, each squashed into one commit on the shared
 - **Cause:** `src/app/[locale]/(main)/moves/[id]/page.tsx` had `generateStaticParams` and called `auth()` (reads cookies). With moves in the DB at build, Next saw the dynamic read and marked the route `ƒ`, so prod worked. With an empty DB (dev, fresh environments) nothing was prerendered, the route stayed `●`, and the first visit threw `Page changed from static to dynamic at runtime` → 500.
 - **Fix:** `export const dynamic = 'force-dynamic'`, `generateStaticParams` removed. Regression test in `page.test.tsx`.
 - **Follow-up (optional, perf):** make the page static again by loading `currentProgress` / `isFavourited` client-side. Not a bug: almost every route is `ƒ` today anyway.
-- **Side note:** a missing move returns the not-found page (`noindex`) with HTTP 200, because `loading.tsx` starts streaming before `notFound()`. Pre-existing.
+- **Side note:** a missing move returns the not-found page (`noindex`) with HTTP 200, because `loading.tsx` starts streaming before `notFound()`. Pre-existing. → task 26.
 
 ## ~~Error Boundaries (feat/error-boundaries)~~ ✅ Done — смерджено в main
 
 - `src/app/global-error.tsx` — root error boundary (`'use client'`, включает `<html><body>`, заменяет root layout при краше; импортирует globals.css для CSS vars)
-- `src/app/(main)/error.tsx` — error boundary для main route group (каталог, профиль и т.д.); пропы: `error`, `unstable_retry` (Next.js 16 API)
-- `src/app/(auth)/error.tsx` — error boundary для auth route group; минималистичная карточка внутри split-panel layout
+- `src/app/[locale]/(main)/error.tsx` — error boundary для main route group (каталог, профиль и т.д.); пропы: `error`, `unstable_retry` (Next.js 16 API)
+- `src/app/[locale]/(auth)/error.tsx` — error boundary для auth route group; минималистичная карточка внутри split-panel layout
 - **Email в URL** (`route.ts` + `verify-email/page.tsx` + `ExpiredEmailForm.tsx`) — email убран из `?error=expired`, добавлен email input на expired-экране
 
 ## Security
@@ -137,9 +153,11 @@ Original report (2026-05-30):
 - JWT session strategy: proxy (`src/proxy.ts`) and `auth()` validate only the token's signature + expiry (`maxAge` 7 days), never that the user still exists or isn't `blockedAt` in the DB. So a user deleted (or blocked) **after** login keeps a valid JWT and can navigate the app for up to 7 days. Confirmed by experiment: deleting a logged-in user does not interrupt their browsing.
 - Existing checks only fire at **login** (`authorize` in `auth.ts`) and in `Header` for `role` (UI-only, doesn't gate access).
 - Symptom-level note: after the Header DB-source fix, a valid session with a missing DB row also makes `UserMenu` render the logged-out menu — cosmetic, the real issue is access not being revoked.
-- Proper fix (later): a per-request DB check (in `middleware.ts` or a shared guard) that the user exists and `blockedAt == null` — trades the DB-free JWT benefit for immediate revocation. Same class as the Day Streak hardening item above.
+- Proper fix (later): a per-request DB check (in `src/proxy.ts` or a shared guard) that the user exists and `blockedAt == null` — trades the DB-free JWT benefit for immediate revocation. Same class as the Day Streak hardening item above.
 
-### Day Streak — client-trusted day boundary (2026-05-30)
+### ~~Day Streak — client-trusted day boundary~~ ✅ Resolved (2026-11-29, task 12) — server derives the day from the client's IANA zone, and a new zone is adopted only when it gives the same date as the stored one (`resolveStreakDay`), so zone hopping can't skip ahead or bridge a missed day.
+
+_Original note (2026-05-30):_
 
 - `recordStreakActivityAction` (`src/features/profile/actions.ts`) only validates the _format_ of the client-supplied `today` (`/^\d{4}-\d{2}-\d{2}$/`); it never checks it against server time or the supplied `timezone`. The `timezone` column is persisted but `computeNewStreak` never uses it.
 - Consequences: the streak is **spoofable** (a crafted client can pass tomorrow's date to inflate `currentStreak`/`longestStreak`, or yesterday's to never break it) and **unearnable** for JS-disabled clients / bots.
@@ -247,7 +265,7 @@ Original report (2026-05-30):
 - `ProgressCard`: optimistic update + rollback при ошибке
 - `extractVideoId` вынесен в `src/features/moves/lib/youtube.ts`
 
-## Design System (feat/design-system — ready to merge, 2026-04-27)
+## Design System (feat/design-system — merged, 2026-04-27)
 
 ~~**Design system integration**~~ ✅ Done
 
@@ -269,10 +287,7 @@ Original report (2026-05-30):
 - `MoveBreakdown` рендерит aside условно; `MoveTabs` принимает `breakdown: ReactNode` вместо пробрасывания 4 пропсов
 - `prisma/seed-coach-notes.ts` — 6 движений засеяны с реальными нотами тренеров
 
-**`getRelatedMovesAction` — non-deterministic order** (2026-04-27)
-
-- `src/features/moves/actions.ts` — `prisma.move.findMany` has no `orderBy`
-- Fix: add `orderBy: { title: 'asc' }` for stable, predictable results
+~~**`getRelatedMovesAction` — non-deterministic order**~~ Won't fix (2026-11-29) — duplicate of the resolved item under UX: explicit related moves come first, and the tag fallback is capped at 4, so order doesn't matter.
 
 ## Feature Gaps
 
@@ -348,7 +363,7 @@ Original report (2026-05-30):
 - Заблокировано: аккаунт k.shchasny@gmail.com имеет ограничение рекламного доступа → невозможно создать Business Portfolio
 - Код готов, включая обработку вложенного формата `profile.picture.data.url`
 - После получения ключей: убрать env-guard, добавить тест с `'facebook'` провайдером в `signInWithOAuthAction`, задокументировать redirect URI в Meta Dashboard
-- **Известный баг:** `src/shared/lib/auth.config.ts` — JWT callback хранит `profile.picture` напрямую; для Facebook это объект `{ data: { url } }`, а не строка → `session.user.image` получит `"[object Object]"`. Fix: добавить то же разворачивание что в `signIn` callback. Исправить перед активацией Facebook.
+- ~~**Известный баг:** JWT callback хранил `profile.picture` напрямую (Facebook → `"[object Object]"`)~~ ✅ Resolved — оба callback'а используют `getOAuthPicture` (`src/shared/lib/oauth-picture.ts`).
 
 **Tech-debt: `signInWithOAuthAction` — неполное покрытие тестами**
 
@@ -380,7 +395,7 @@ Original report (2026-05-30):
 
 ## Architecture Notes
 
-**`src/app/(main)/catalog/page.tsx`**
+**`src/app/[locale]/(main)/catalog/page.tsx`**
 
 - When filling in UI, call `getMovesAction` directly in the Server Component — do NOT fetch via `/api/moves`
 - Fetching your own API route from a Server Component is an RSC anti-pattern (unnecessary network hop)
@@ -436,7 +451,7 @@ Setup: DNS in Cloudflare, CNAME `dev` → Vercel, **proxied (orange cloud) on pu
 ~~**i18n (feat/i18n)**~~ ✅ Done (2026-05-04) — все 12 задач + post-launch fixes завершены
 
 - next-intl 4.11.0, routing config (`pl` default, `en` second), ~150 ключей в en.json/pl.json
-- Middleware `proxy.ts` → `src/middleware.ts` (createMiddleware + createNavigation)
+- i18n routing in `src/proxy.ts` (createMiddleware + createNavigation); Next 16 renamed `middleware.ts` → `proxy.ts`
 - Prisma schema: `_pl`/`_en` columns на Move и Tag, `locale` field на токенах
 - `localizeMove`/`localizeTag` helpers (TDD, 8 тестов)
 - App directory под `src/app/[locale]/`, navigation imports → `@/i18n/navigation`
@@ -516,11 +531,7 @@ _Negative:_
 
 - Реализация заменена на `select`-проекцию только нужных полей + ручная локализация; `orderBy` убран (related moves — небольшой лимит 4 элемента, порядок несущественен)
 
-**`localizeMove`/`localizeTag` — хрупкие `as Parameters<typeof ...>[0]` касты** (2026-05-03)
-
-- 7 мест в `catalog/actions.ts` и `moves/actions.ts` используют `move as Parameters<typeof localizeMove>[0]`
-- Причина: Prisma генерирует enum-типы (`Difficulty`, `PoleType`), а `RawMove` изначально имел `string`/`string[]`; после Fix 1 Task 7 типы выровнены, но `stepsData: JsonValue` vs `unknown` всё ещё требует каста
-- Fix: типизировать `RawMove.stepsData` как `Prisma.JsonValue` вместо `unknown`, тогда Prisma-объект структурно совместим и каст исчезнет
+~~**`localizeMove`/`localizeTag` — хрупкие `as Parameters<typeof ...>[0]` касты**~~ ✅ Resolved — `RawMove.stepsData_*` типизированы `Prisma.JsonValue`, `category` — enum `Category`; кастов в `src/` не осталось.
 
 ## Database
 
@@ -558,12 +569,7 @@ _Negative:_
 - Fix: build a username settings field or remove the column entirely before public launch
 - Priority: low — harmless while all values are NULL, but confusing for future contributors
 
-**`"Elite Member"` badge — hardcoded stub** (2026-04-24)
-
-- `ProfileHero.tsx` and `SettingsForm.tsx` render "Elite Member" unconditionally for every user
-- Should be derived from `user.role` or a separate membership tier field
-- Fix: conditionalise on role/tier, or remove until the feature is properly designed
-- Priority: low — cosmetic stub, no functional impact
+~~**`"Elite Member"` badge — hardcoded stub**~~ ✅ Resolved (2026-05-30) — duplicate, see "Profile — Elite Member badge stub" under Feature Gaps.
 
 ~~**App Redesign — Progress page + animations + layout**~~ ✅ Done (2026-04-30)
 
@@ -597,7 +603,7 @@ _Negative:_
 
 - `PageShell`: `aside` gets `self-start sticky top-[60px] h-[calc(100vh-120px)] overflow-y-auto` — `self-start` prevents CSS grid stretch so sticky has room to scroll
 
-## Mobile Design (feat/mobile-design — in progress, 2026-05-19)
+## Mobile Design (feat/mobile-design — merged, 2026-05-19)
 
 ### ~~Full responsive redesign~~ ✅ Done (commits a5d9746, 3cddeab, 8b67f4b)
 
@@ -795,7 +801,7 @@ _Negative:_
 ~~**`globals.css` — Turbopack CSS parse error from docs/todos.md being scanned by Tailwind**~~ ✅
 
 - Tailwind v4 scans all source files including markdown. An example arbitrary-value class with a literal ellipsis placeholder inside `env()` was being picked up — Tailwind generated an invalid CSS rule, `yarn build` warned, `next dev --turbo` failed hard.
-- Attempted fix: `@source not "../../docs/**/*";` directive at top of `globals.css`. Works for `yarn build` but **Turbopack dev does not honor this directive in Tailwind v4.2.2**.
+- Attempted fix: `@source not "../../docs/**/*";` directive at top of `globals.css`. Works for `npm run build` but **Turbopack dev does not honor this directive in Tailwind v4.2.2**.
 - Real fix: rewrite the docs prose so it does not contain the literal Tailwind class token. Avoid showing broken `[...]` examples inside docs; describe in prose instead.
 
 ### Round 5 — mobile move detail polish (commit 5971582, 2026-05-29)

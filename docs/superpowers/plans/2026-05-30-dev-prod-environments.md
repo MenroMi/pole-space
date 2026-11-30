@@ -1,5 +1,7 @@
 # Dev / Prod Environments + Cloudflare Access — Implementation Runbook
 
+> **Status:** Implemented. Historical plan: its checkboxes were not kept up to date.
+
 > **Nature of this plan:** Almost all of the work is **infrastructure configuration in dashboards** (Neon, Vercel, Cloudflare, Google), performed by the project owner. There is exactly **one code change**, already committed. This document is therefore an **ordered runbook with per-step verification**, not a TDD task plan.
 
 **Goal:** Run two isolated environments — public prod (`pole-space.com` / `main`) and private dev (`dev.pole-space.com` / `develop`) — with the dev site gated by Cloudflare Access (per-email), separate Neon databases, and auto-applied migrations on each deploy.

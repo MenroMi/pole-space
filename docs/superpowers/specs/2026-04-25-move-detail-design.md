@@ -1,5 +1,7 @@
 # Move Detail Page Design
 
+**Status:** Implemented
+
 ## Worktree
 
 New worktree branched from `main`: `feature/move-detail`.

@@ -1,5 +1,7 @@
 # Catalog Filter Logic Implementation Plan
 
+> **Status:** Implemented. Historical plan: its checkboxes were not kept up to date.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Replace OR filter logic for pole types and tags with exact-category AND logic, and change the `poleType` schema field from a single nullable enum to an array.

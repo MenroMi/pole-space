@@ -1,5 +1,7 @@
 import type { NextAuthConfig } from 'next-auth';
 
+import { getOAuthPicture } from './oauth-picture';
+
 export const authBaseConfig = {
   providers: [],
   session: { strategy: 'jwt' as const, maxAge: 7 * 24 * 60 * 60 },
@@ -11,14 +13,7 @@ export const authBaseConfig = {
         token.blockedAt = (user as { blockedAt?: Date | null }).blockedAt?.toISOString() ?? null;
         if (account?.type === 'oauth' || account?.type === 'oidc') {
           token.name = profile?.name ?? null;
-          // Facebook returns picture as { data: { url } }; Google/credentials return string.
-          const rawPicture = (profile as { picture?: unknown } | undefined)?.picture;
-          token.picture =
-            typeof rawPicture === 'string'
-              ? rawPicture
-              : rawPicture !== null && typeof rawPicture === 'object' && 'data' in rawPicture
-                ? ((rawPicture as { data?: { url?: string } }).data?.url ?? null)
-                : null;
+          token.picture = getOAuthPicture(profile);
         } else {
           const u = user as {
             firstName?: string | null;

@@ -80,7 +80,9 @@
       "emailPlaceholder": "your@email.com",
       "sending": "sending...",
       "unavailableHeading": "temporarily unavailable.",
-      "unavailableBody": "we cannot verify your email right now. please contact us at support@pole-space.com."
+      "unavailableBody": "we cannot verify your email right now. please contact us at support@pole-space.com.",
+      "rateLimitedHeading": "too many attempts.",
+      "rateLimitedBody": "you asked for too many verification emails. please wait an hour and try again."
     },
     "forgotPassword": {
       "heading": "forgot password.",

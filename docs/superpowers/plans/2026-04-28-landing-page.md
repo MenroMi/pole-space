@@ -1,5 +1,7 @@
 # Landing Page Implementation Plan
 
+> **Status:** Implemented. Historical plan: its checkboxes were not kept up to date.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Replace the landing page stub with a minimal, isolated landing page that redirects authenticated users to `/catalog` and shows unauthenticated visitors a branded single-screen landing.

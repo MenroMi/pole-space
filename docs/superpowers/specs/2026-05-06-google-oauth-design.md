@@ -1,5 +1,7 @@
 # OAuth Sign-In (Google + Facebook) — Design Spec
 
+**Status:** Implemented
+
 **Date:** 2026-05-06
 **Branch:** feat/google-oauth
 

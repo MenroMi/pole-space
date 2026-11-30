@@ -1,36 +1,82 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Pole Space (pole-dance-catalog)
 
-## Getting Started
+A bilingual (Polish / English) catalog of pole dance moves: browse and filter moves, watch them with step timestamps, track learning progress, keep favourites and a daily streak. Admins manage moves, tags and users.
 
-First, run the development server:
+Live: [pole-space.com](https://pole-space.com)
+
+## Stack
+
+- **Next.js 16** (App Router, Server Actions, `src/proxy.ts`) and React 19
+- **Prisma 7** on **PostgreSQL** (Neon)
+- **Auth.js** (`next-auth` v5): email + password, Google, Facebook (behind a flag)
+- **next-intl** v4 for `pl` (default) and `en`
+- **Tailwind CSS v4**, Radix UI, framer-motion
+- **Upstash Redis** rate limiting, **Resend** email, **Cloudinary** images
+- **Vitest** + Testing Library
+
+## Getting started
+
+Requires Node.js 22+ and **npm** (the project uses npm only, with exact version pins).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm ci
+cp .env.example .env.local   # then fill in the values below
+cp .env.example .env         # Prisma CLI reads DATABASE_URL from .env
+npx prisma migrate deploy    # apply migrations to DATABASE_URL
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Prisma CLI commands read `DATABASE_URL` from `.env` (via `prisma.config.ts`), while Next.js reads `.env.local`. Keep both pointing at the same **development** database.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Environment variables
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Variable                                                               | Purpose                                                                                         |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                         | PostgreSQL connection string                                                                    |
+| `NEXTAUTH_SECRET`, `NEXTAUTH_URL`                                      | Auth.js session signing and base URL                                                            |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                             | Google sign-in                                                                                  |
+| `FACEBOOK_CLIENT_ID`, `FACEBOOK_CLIENT_SECRET`                         | Facebook sign-in, shown only when `NEXT_PUBLIC_FACEBOOK_ENABLED=true`                           |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Move images and avatars                                                                         |
+| `RESEND_API_KEY`, `RESEND_FROM`                                        | Verification and password-reset emails                                                          |
+| `NOMINATIM_USER_AGENT`                                                 | Reverse geocoding for the profile location                                                      |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`                   | Rate limiting. Without them every request is allowed; production logs an error at server start. |
+| `RATELIMIT_FALLBACK_IP`                                                | Rate-limit key when `x-forwarded-for` is missing (local dev)                                    |
 
-## Learn More
+### Seed data
 
-To learn more about Next.js, take a look at the following resources:
+Seeds live in `prisma/` and run with `npx tsx`, e.g. `npx tsx prisma/seed.ts` (moves), then `seed-tags.ts`, `seed-move-detail.ts`, `seed-coach-notes.ts`. `seed-progress.ts` needs `SEED_USER_EMAIL`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+> `prisma/seed.ts` wipes the target database first. Run it only against a development database.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Scripts
 
-## Deploy on Vercel
+| Command                             | What it does                |
+| ----------------------------------- | --------------------------- |
+| `npm run dev`                       | Dev server                  |
+| `npm run build` / `npm start`       | Production build and server |
+| `npm run test` / `npm run test:run` | Vitest in watch mode / once |
+| `npm run typecheck`                 | `tsc --noEmit`              |
+| `npm run lint` / `npm run format`   | ESLint / Prettier           |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Project layout
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+src/
+  app/[locale]/     routes: (main) catalog, moves, profile; (auth) login, signup…; admin
+  app/api/          route handlers (auth, email verification, geocode)
+  features/         admin, auth, catalog, moves, profile: actions, components, lib
+  shared/           shared components, hooks, lib (auth, prisma, ratelimit…), types
+  i18n/             routing, navigation and pl/en messages
+  proxy.ts          locale routing and route protection (Next 16's Middleware)
+prisma/             schema, migrations, seed scripts
+docs/               backlog (todos.md), design specs and plans
+```
+
+## Deployment
+
+Vercel builds with `npm run vercel-build` (`prisma generate && prisma migrate deploy && next build`), so each deploy applies pending migrations to its own database.
+
+- `develop` → dev environment `dev.pole-space.com` (behind Cloudflare Access)
+- `main` → production `pole-space.com`
+
+Open work and known issues are tracked in [`docs/todos.md`](docs/todos.md).

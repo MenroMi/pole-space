@@ -1,5 +1,7 @@
 # Optimistic Re-fetch для admin-таблиц
 
+**Status:** Implemented
+
 **Дата:** 2026-05-08  
 **Ветка:** feat/admin-ui  
 **Компоненты:** AdminUsers, AdminMoves, AdminTags

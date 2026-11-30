@@ -24,13 +24,16 @@ vi.mock('@/shared/lib/prisma', () => ({
       create: vi.fn(),
       delete: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
     },
+    $transaction: vi.fn(),
     verificationToken: {
       findFirst: vi.fn(),
     },
     passwordResetToken: {
       findUnique: vi.fn(),
       delete: vi.fn(),
+      deleteMany: vi.fn(),
     },
   },
 }));
@@ -43,6 +46,8 @@ vi.mock('@/shared/lib/ratelimit', () => ({
   signupRatelimit: { limit: vi.fn().mockResolvedValue({ success: true }) },
   resendRatelimit: { limit: vi.fn().mockResolvedValue({ success: true }) },
   forgotPasswordRatelimit: { limit: vi.fn().mockResolvedValue({ success: true }) },
+  resetPasswordRatelimit: { limit: vi.fn().mockResolvedValue({ success: true }) },
+  emailStatusRatelimit: { limit: vi.fn().mockResolvedValue({ success: true }) },
 }));
 vi.mock('@/features/auth/lib/reset-tokens', () => ({
   generateResetToken: vi.fn().mockResolvedValue('reset-token-uuid'),
@@ -71,7 +76,13 @@ vi.mock('next-auth', async () => {
   return { AuthError };
 });
 
-import { signupRatelimit, resendRatelimit, forgotPasswordRatelimit } from '@/shared/lib/ratelimit';
+import {
+  emailStatusRatelimit,
+  forgotPasswordRatelimit,
+  resendRatelimit,
+  resetPasswordRatelimit,
+  signupRatelimit,
+} from '@/shared/lib/ratelimit';
 import { sendVerificationEmail } from '@/features/auth/lib/email';
 import {
   generateResetToken,
@@ -83,6 +94,7 @@ import { sendPasswordResetEmail } from '@/features/auth/lib/reset-email';
 import { generateVerificationToken, deleteUserTokens } from '@/features/auth/lib/tokens';
 import { signIn } from '@/shared/lib/auth';
 import { prisma } from '@/shared/lib/prisma';
+import type { LoginFormData } from './lib/validation';
 
 import {
   signupAction,
@@ -106,6 +118,11 @@ const mockRedirect = redirect as unknown as ReturnType<typeof vi.fn>;
 const mockSignupLimit = signupRatelimit.limit as ReturnType<typeof vi.fn>;
 const mockResendLimit = resendRatelimit.limit as ReturnType<typeof vi.fn>;
 const mockForgotPasswordLimit = forgotPasswordRatelimit.limit as ReturnType<typeof vi.fn>;
+const mockResetPasswordLimit = resetPasswordRatelimit.limit as ReturnType<typeof vi.fn>;
+const mockEmailStatusLimit = emailStatusRatelimit.limit as ReturnType<typeof vi.fn>;
+const mockTransaction = prisma.$transaction as unknown as ReturnType<typeof vi.fn>;
+const mockUserUpdateMany = prisma.user.updateMany as ReturnType<typeof vi.fn>;
+const mockDeleteManyResetTokens = prisma.passwordResetToken.deleteMany as ReturnType<typeof vi.fn>;
 const mockGenResetToken = generateResetToken as ReturnType<typeof vi.fn>;
 const mockDeleteResetTokensByEmail = deleteResetTokensByEmail as ReturnType<typeof vi.fn>;
 const mockFindResetToken = findResetToken as ReturnType<typeof vi.fn>;
@@ -124,13 +141,15 @@ beforeEach(() => {
   mockSignupLimit.mockResolvedValue({ success: true });
   mockResendLimit.mockResolvedValue({ success: true });
   mockForgotPasswordLimit.mockResolvedValue({ success: true });
+  mockResetPasswordLimit.mockResolvedValue({ success: true });
+  mockEmailStatusLimit.mockResolvedValue({ success: true });
 });
 
 describe('signupAction', () => {
-  it('returns { error: "Too many requests" } when rate limit is exceeded', async () => {
+  it('returns TooManyRequests when rate limit is exceeded', async () => {
     mockSignupLimit.mockResolvedValue({ success: false });
     const result = await signupAction(validData);
-    expect(result).toEqual({ error: 'Too many requests' });
+    expect(result).toEqual({ error: 'TooManyRequests' });
     expect(mockFindUnique).not.toHaveBeenCalled();
   });
 
@@ -199,6 +218,24 @@ describe('signupAction', () => {
 const mockSignIn = signIn as ReturnType<typeof vi.fn>;
 
 describe('loginAction', () => {
+  it('returns the generic error instead of throwing for a malformed payload', async () => {
+    const result = await loginAction({ password: 'x' } as unknown as LoginFormData);
+
+    expect(result).toEqual({ error: 'Invalid credentials' });
+    expect(mockSignIn).not.toHaveBeenCalled();
+  });
+
+  it('signs in with the normalized email', async () => {
+    mockSignIn.mockResolvedValue(undefined);
+
+    await loginAction({ email: ' Anna@Example.COM ', password: 'pass' });
+
+    expect(mockSignIn).toHaveBeenCalledWith(
+      'credentials',
+      expect.objectContaining({ email: 'anna@example.com' }),
+    );
+  });
+
   it('calls signIn with credentials and redirectTo /{locale}/catalog', async () => {
     mockSignIn.mockResolvedValue(undefined);
 
@@ -249,6 +286,30 @@ describe('loginAction', () => {
 });
 
 describe('resendVerificationAction', () => {
+  it('redirects to invalid without touching the limiter for a non-string email', async () => {
+    await expect(resendVerificationAction(42 as unknown as string)).rejects.toThrow(
+      'NEXT_REDIRECT',
+    );
+
+    expect(mockRedirect).toHaveBeenCalledWith('/pl/verify-email?error=invalid');
+    expect(mockResendLimit).not.toHaveBeenCalled();
+  });
+
+  it('rate-limits, looks up and re-sends using the normalized email', async () => {
+    mockFindUnique.mockResolvedValue({ id: 'u1', emailVerified: null });
+    mockFindFirstToken.mockResolvedValue(null);
+    mockSendEmail.mockResolvedValue(undefined);
+
+    await expect(resendVerificationAction(' Anna@Example.COM ')).rejects.toThrow('NEXT_REDIRECT');
+
+    expect(mockResendLimit).toHaveBeenCalledWith('anna@example.com');
+    expect(mockFindUnique).toHaveBeenCalledWith({ where: { email: 'anna@example.com' } });
+    expect(mockGenToken).toHaveBeenCalledWith('anna@example.com', 'pl');
+    expect(mockRedirect).toHaveBeenCalledWith(
+      '/pl/verify-email?sent=true&email=anna%40example.com',
+    );
+  });
+
   it('redirects to rate-limited when rate limit is exceeded', async () => {
     mockResendLimit.mockResolvedValue({ success: false });
     await expect(resendVerificationAction('alice@example.com')).rejects.toThrow('NEXT_REDIRECT');
@@ -368,6 +429,29 @@ describe('checkEmailVerifiedAction', () => {
 
     expect(result).toBe(false);
   });
+
+  it('normalizes the email before the lookup', async () => {
+    mockFindUnique.mockResolvedValue({ emailVerified: new Date() });
+
+    await checkEmailVerifiedAction('  Verified@Example.COM ');
+
+    expect(mockFindUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { email: 'verified@example.com' } }),
+    );
+  });
+
+  it('returns false without a lookup when rate limited', async () => {
+    mockEmailStatusLimit.mockResolvedValue({ success: false });
+
+    await expect(checkEmailVerifiedAction('verified@example.com')).resolves.toBe(false);
+    expect(mockFindUnique).not.toHaveBeenCalled();
+  });
+
+  it('returns false without a lookup for an invalid email', async () => {
+    await expect(checkEmailVerifiedAction('not-an-email')).resolves.toBe(false);
+    expect(mockFindUnique).not.toHaveBeenCalled();
+    expect(mockEmailStatusLimit).not.toHaveBeenCalled();
+  });
 });
 
 describe('forgotPasswordAction', () => {
@@ -430,6 +514,17 @@ describe('forgotPasswordAction', () => {
     expect(result).toEqual({ sent: true });
   });
 
+  it('looks up and emails the normalized address', async () => {
+    mockFindUnique.mockResolvedValue({ id: 'u1', password: 'hashed' });
+
+    await forgotPasswordAction(' User@Example.com ');
+
+    expect(mockFindUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { email: 'user@example.com' } }),
+    );
+    expect(mockSendResetEmail).toHaveBeenCalledWith('user@example.com', 'reset-token-uuid', 'pl');
+  });
+
   it('returns error for invalid email format', async () => {
     const result = await forgotPasswordAction('not-an-email');
     expect(result).toEqual({ error: 'Invalid email' });
@@ -438,13 +533,31 @@ describe('forgotPasswordAction', () => {
 });
 
 describe('resetPasswordAction', () => {
+  it('returns TooManyRequests without touching the token when rate limited', async () => {
+    mockResetPasswordLimit.mockResolvedValue({ success: false });
+
+    const result = await resetPasswordAction('valid-token', 'NewPass1!');
+
+    expect(result).toEqual({ error: 'TooManyRequests' });
+    expect(mockFindResetToken).not.toHaveBeenCalled();
+  });
+
+  it('returns ServiceUnavailable when the rate limiter is unavailable', async () => {
+    mockResetPasswordLimit.mockResolvedValue({ success: false, unavailable: true });
+
+    const result = await resetPasswordAction('valid-token', 'NewPass1!');
+
+    expect(result).toEqual({ error: 'ServiceUnavailable' });
+    expect(mockFindResetToken).not.toHaveBeenCalled();
+  });
+
   it('returns { error: "invalid" } when token not found', async () => {
     mockFindResetToken.mockResolvedValue(null);
 
     const result = await resetPasswordAction('missing-token', 'NewPass1!');
 
     expect(result).toEqual({ error: 'invalid' });
-    expect(mockUserUpdate).not.toHaveBeenCalled();
+    expect(mockUserUpdateMany).not.toHaveBeenCalled();
   });
 
   it('returns { error: "expired" } when token is expired', async () => {
@@ -458,7 +571,7 @@ describe('resetPasswordAction', () => {
     const result = await resetPasswordAction('old-token', 'NewPass1!');
 
     expect(result).toEqual({ error: 'expired' });
-    expect(mockUserUpdate).not.toHaveBeenCalled();
+    expect(mockUserUpdateMany).not.toHaveBeenCalled();
   });
 
   it('returns error for invalid password (fails complexity)', async () => {
@@ -472,10 +585,10 @@ describe('resetPasswordAction', () => {
     const result = await resetPasswordAction('valid-token', 'weakpassword');
 
     expect(result).toEqual({ error: 'Invalid password' });
-    expect(mockUserUpdate).not.toHaveBeenCalled();
+    expect(mockUserUpdateMany).not.toHaveBeenCalled();
   });
 
-  it('updates password, deletes token, and redirects to locale login on valid input', async () => {
+  it('updates password and deletes all reset tokens in one transaction, then redirects', async () => {
     mockFindResetToken.mockResolvedValue({
       id: '1',
       email: 'user@example.com',
@@ -483,16 +596,37 @@ describe('resetPasswordAction', () => {
       expiresAt: new Date(Date.now() + 60_000),
       locale: 'pl',
     });
-    mockUserUpdate.mockResolvedValue({});
+    mockUserUpdateMany.mockReturnValue('update-op');
+    mockDeleteManyResetTokens.mockReturnValue('delete-op');
+    mockTransaction.mockResolvedValue([{ count: 1 }, { count: 1 }]);
 
     await expect(resetPasswordAction('valid-token', 'NewPass1!')).rejects.toThrow('NEXT_REDIRECT');
 
-    expect(mockUserUpdate).toHaveBeenCalledWith({
+    expect(mockUserUpdateMany).toHaveBeenCalledWith({
       where: { email: 'user@example.com' },
       data: { password: 'hashed_pw' },
     });
-    expect(mockDeleteResetToken).toHaveBeenCalledWith('valid-token');
+    expect(mockDeleteManyResetTokens).toHaveBeenCalledWith({
+      where: { email: 'user@example.com' },
+    });
+    expect(mockTransaction).toHaveBeenCalledWith(['update-op', 'delete-op']);
     expect(mockRedirect).toHaveBeenCalledWith('/pl/login?reset=true');
+  });
+
+  it('returns invalid instead of throwing when the account no longer exists', async () => {
+    mockFindResetToken.mockResolvedValue({
+      id: '1',
+      email: 'gone@example.com',
+      token: 'valid-token',
+      expiresAt: new Date(Date.now() + 60_000),
+      locale: 'pl',
+    });
+    mockTransaction.mockResolvedValue([{ count: 0 }, { count: 1 }]);
+
+    await expect(resetPasswordAction('valid-token', 'NewPass1!')).resolves.toEqual({
+      error: 'invalid',
+    });
+    expect(mockRedirect).not.toHaveBeenCalled();
   });
 });
 

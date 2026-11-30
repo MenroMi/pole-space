@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { computeNewStreak } from './streak';
+import { computeNewStreak, localDateIn, resolveStreakDay } from './streak';
 
 describe('computeNewStreak', () => {
   it('treats null lastActiveDate as fresh start (current=1, longest=max)', () => {
@@ -108,5 +108,54 @@ describe('computeNewStreak', () => {
     expect(() => computeNewStreak('not-a-date', '2026-05-29', 5, 10)).toThrow(
       'Invalid date format',
     );
+  });
+});
+
+describe('localDateIn', () => {
+  const instant = new Date('2026-05-29T23:30:00Z');
+
+  it('formats the date in the given zone', () => {
+    expect(localDateIn('UTC', instant)).toBe('2026-05-29');
+    expect(localDateIn('Europe/Warsaw', instant)).toBe('2026-05-30');
+  });
+
+  it('returns null for an unknown zone', () => {
+    expect(localDateIn('Not/AZone', instant)).toBeNull();
+  });
+});
+
+describe('resolveStreakDay', () => {
+  // 2026-05-29T11:00Z: Warsaw May 29, Kiritimati May 30, Etc/GMT+12 May 28, Los Angeles May 29.
+  const now = new Date('2026-05-29T11:00:00Z');
+
+  it('uses the requested zone when nothing is stored', () => {
+    expect(resolveStreakDay('Pacific/Kiritimati', null, now)).toEqual({
+      today: '2026-05-30',
+      timezone: 'Pacific/Kiritimati',
+    });
+  });
+
+  it('adopts a new zone that gives the same date', () => {
+    expect(resolveStreakDay('America/Los_Angeles', 'Europe/Warsaw', now)).toEqual({
+      today: '2026-05-29',
+      timezone: 'America/Los_Angeles',
+    });
+  });
+
+  it('keeps the stored zone and its date when the new zone shifts the day', () => {
+    const kept = { today: '2026-05-29', timezone: 'Europe/Warsaw' };
+    expect(resolveStreakDay('Pacific/Kiritimati', 'Europe/Warsaw', now)).toEqual(kept);
+    expect(resolveStreakDay('Etc/GMT+12', 'Europe/Warsaw', now)).toEqual(kept);
+  });
+
+  it('returns null for an unknown requested zone', () => {
+    expect(resolveStreakDay('Not/AZone', 'Europe/Warsaw', now)).toBeNull();
+  });
+
+  it('falls back to the requested zone when the stored one is unknown', () => {
+    expect(resolveStreakDay('Europe/Warsaw', 'Not/AZone', now)).toEqual({
+      today: '2026-05-29',
+      timezone: 'Europe/Warsaw',
+    });
   });
 });

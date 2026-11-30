@@ -1,5 +1,7 @@
 # Stage 2C — Profile Page Design
 
+**Status:** Implemented
+
 **Date:** 2026-04-21
 **Scope:** Profile section (`/profile/*`) — progress tracking, favourites scaffold, profile settings
 

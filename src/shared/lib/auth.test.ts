@@ -18,6 +18,7 @@ vi.mock('@/shared/lib/prisma', () => ({
     user: {
       findUnique: vi.fn(),
       update: vi.fn(),
+      create: vi.fn(),
     },
   },
 }));
@@ -381,6 +382,33 @@ describe('signIn callback', () => {
     expect(mockUpdate).not.toHaveBeenCalled();
   });
 
+  it('looks up and updates the OAuth user by the normalized email', async () => {
+    mockFindUnique.mockResolvedValue({ firstName: null, image: null, blockedAt: null });
+    const cb = getSignInCb();
+    await cb({
+      user: { email: ' Anna@Example.COM ' },
+      account: { type: 'oauth' },
+      profile: { name: 'Anna' },
+    });
+    expect(mockFindUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { email: 'anna@example.com' } }),
+    );
+    expect(mockUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { email: 'anna@example.com' } }),
+    );
+  });
+
+  it('blocks a mixed-case OAuth email whose lowercased account is blocked', async () => {
+    mockFindUnique.mockResolvedValue({ firstName: 'Anna', image: null, blockedAt: new Date() });
+    const cb = getSignInCb();
+    const result = await cb({
+      user: { email: 'Anna@Example.COM' },
+      account: { type: 'oauth' },
+      profile: { name: 'Anna' },
+    });
+    expect(result).toBe('/login?error=AccountBlocked');
+  });
+
   it('returns true without touching DB when user.email is absent', async () => {
     const cb = getSignInCb();
     const result = await cb({
@@ -390,6 +418,34 @@ describe('signIn callback', () => {
     });
     expect(result).toBe(true);
     expect(mockFindUnique).not.toHaveBeenCalled();
+  });
+});
+
+describe('adapter email normalization', () => {
+  const adapter = authConfig.adapter as unknown as {
+    getUserByEmail: (email: string) => Promise<unknown>;
+    createUser: (user: Record<string, unknown>) => Promise<unknown>;
+  };
+  const mockCreate = prisma.user.create as ReturnType<typeof vi.fn>;
+
+  it('getUserByEmail looks up the normalized email', async () => {
+    mockFindUnique.mockResolvedValue(null);
+    await adapter.getUserByEmail(' Anna@Example.COM ');
+    expect(mockFindUnique).toHaveBeenCalledWith({ where: { email: 'anna@example.com' } });
+  });
+
+  it('createUser stores the normalized email and maps name to firstName', async () => {
+    mockCreate.mockResolvedValue({});
+    await adapter.createUser({
+      id: 'x',
+      email: 'Anna@Example.COM',
+      name: 'Anna',
+      emailVerified: null,
+    });
+    expect(mockCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({ email: 'anna@example.com', firstName: 'Anna' }),
+    });
+    expect(mockCreate.mock.calls[0][0].data).not.toHaveProperty('name');
   });
 });
 
@@ -407,13 +463,22 @@ describe('authorize', () => {
     expect(result).toBeNull();
   });
 
-  it('throws rate limit error when signin limit is exceeded', async () => {
+  it('throws TooManyRequests when signin limit is exceeded', async () => {
     mockRatelimit.mockResolvedValue({ success: false });
     const authorize = getAuthorize();
     await expect(authorize({ email: 'a@b.com', password: 'pass' })).rejects.toThrow(
-      'Too many login attempts',
+      'TooManyRequests',
     );
     expect(mockFindUnique).not.toHaveBeenCalled();
+  });
+
+  it('rate-limits and looks up the normalized email', async () => {
+    mockRatelimit.mockResolvedValue({ success: true });
+    mockFindUnique.mockResolvedValue(null);
+    const authorize = getAuthorize();
+    await expect(authorize({ email: ' A@B.com ', password: 'pass' })).rejects.toThrow();
+    expect(mockRatelimit).toHaveBeenCalledWith('a@b.com');
+    expect(mockFindUnique).toHaveBeenCalledWith({ where: { email: 'a@b.com' } });
   });
 
   it('throws ServiceUnavailable when the rate limiter is unavailable', async () => {

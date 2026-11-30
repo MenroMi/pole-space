@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import type { Difficulty, PoleType } from '@prisma/client';
+import type { Category, Difficulty, PoleType } from '@prisma/client';
 
 import type { Locale } from '@/i18n/routing';
 
@@ -19,7 +19,7 @@ export type RawMove = {
   coachNote_en: string | null;
   coachNoteAuthor: string | null;
   difficulty: Difficulty;
-  category: string;
+  category: Category;
   poleTypes: PoleType[];
   youtubeUrl: string;
   imageUrl: string | null;
