@@ -1,6 +1,8 @@
 import { redirect } from 'next/navigation';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+import { EMAIL_NOT_VERIFIED } from '@/shared/lib/error-codes';
+
 vi.mock('next/navigation', () => ({
   redirect: vi.fn((url: string) => {
     const e = new Error('NEXT_REDIRECT');
@@ -265,14 +267,14 @@ describe('loginAction', () => {
   it('returns cause error message and email when authorize throws verify-email error', async () => {
     const authError = Object.assign(new Error('CredentialsSignin'), {
       type: 'CredentialsSignin',
-      cause: { err: new Error('Please verify your email first') },
+      cause: { err: new Error(EMAIL_NOT_VERIFIED) },
     });
     Object.setPrototypeOf(authError, (await import('next-auth')).AuthError.prototype);
     mockSignIn.mockRejectedValue(authError);
 
     const result = await loginAction({ email: 'a@b.com', password: 'pass' });
 
-    expect(result).toEqual({ error: 'Please verify your email first', email: 'a@b.com' });
+    expect(result).toEqual({ error: EMAIL_NOT_VERIFIED, email: 'a@b.com' });
   });
 
   it('re-throws non-AuthError errors (e.g. NEXT_REDIRECT)', async () => {

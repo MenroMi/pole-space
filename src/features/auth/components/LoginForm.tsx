@@ -8,7 +8,11 @@ import { useForm } from 'react-hook-form';
 
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { PasswordInput } from '@/shared/components/PasswordInput';
-import { SERVICE_UNAVAILABLE, TOO_MANY_REQUESTS } from '@/shared/lib/error-codes';
+import {
+  EMAIL_NOT_VERIFIED,
+  SERVICE_UNAVAILABLE,
+  TOO_MANY_REQUESTS,
+} from '@/shared/lib/error-codes';
 
 import { loginAction, signInWithOAuthAction } from '../actions';
 import { loginSchema } from '../lib/validation';
@@ -69,7 +73,7 @@ export function LoginForm() {
     AccountBlocked: te('accountBlocked'),
     [SERVICE_UNAVAILABLE]: te('serviceUnavailable'),
     [TOO_MANY_REQUESTS]: te('tooManyRequests'),
-    'Please verify your email first': te('verifyEmailFirst'),
+    [EMAIL_NOT_VERIFIED]: te('verifyEmailFirst'),
     'Please sign in with Google or Facebook': te('pleaseSignInWithOAuth'),
   };
 

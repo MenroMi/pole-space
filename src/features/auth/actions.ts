@@ -10,7 +10,11 @@ import { checkedLocale, defaultLocale } from '@/i18n/routing';
 import type { Locale } from '@/i18n/routing';
 import { signIn } from '@/shared/lib/auth';
 import { getClientIp } from '@/shared/lib/client-ip';
-import { SERVICE_UNAVAILABLE, TOO_MANY_REQUESTS } from '@/shared/lib/error-codes';
+import {
+  EMAIL_NOT_VERIFIED,
+  SERVICE_UNAVAILABLE,
+  TOO_MANY_REQUESTS,
+} from '@/shared/lib/error-codes';
 import { prisma } from '@/shared/lib/prisma';
 import {
   emailStatusRatelimit,
@@ -88,7 +92,7 @@ export async function loginAction(data: LoginFormData) {
     if (error instanceof AuthError) {
       const cause = error.cause as { err?: Error } | undefined;
       const message = cause?.err?.message ?? 'Invalid credentials';
-      if (message === 'Please verify your email first') {
+      if (message === EMAIL_NOT_VERIFIED) {
         return { error: message, email };
       }
       return { error: message };

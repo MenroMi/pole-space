@@ -6,7 +6,7 @@ import Facebook from 'next-auth/providers/facebook';
 import Google from 'next-auth/providers/google';
 
 import { authBaseConfig } from './auth.config';
-import { SERVICE_UNAVAILABLE, TOO_MANY_REQUESTS } from './error-codes';
+import { EMAIL_NOT_VERIFIED, SERVICE_UNAVAILABLE, TOO_MANY_REQUESTS } from './error-codes';
 import { normalizeEmail } from './normalize-email';
 import { getOAuthPicture } from './oauth-picture';
 import { prisma } from './prisma';
@@ -56,7 +56,7 @@ export const authConfig = {
 
         if (!user) throw new Error("We couldn't find your account. Try signing up.");
         if (user.blockedAt) throw new Error('AccountBlocked');
-        if (user.emailVerified === null) throw new Error('Please verify your email first.');
+        if (user.emailVerified === null) throw new Error(EMAIL_NOT_VERIFIED);
         if (!user.password) throw new Error('Please sign in with Google or Facebook');
 
         const valid = await bcrypt.compare(credentials.password as string, user.password);

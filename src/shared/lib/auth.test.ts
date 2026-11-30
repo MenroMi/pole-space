@@ -1,6 +1,8 @@
 import bcrypt from 'bcryptjs';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+import { EMAIL_NOT_VERIFIED } from './error-codes';
+
 vi.mock('@/shared/lib/ratelimit', () => ({
   signinRatelimit: { limit: vi.fn().mockResolvedValue({ success: true }) },
 }));
@@ -502,7 +504,7 @@ describe('authorize', () => {
     mockFindUnique.mockResolvedValue({ id: '1', password: 'hashed', emailVerified: null });
     const authorize = getAuthorize();
     await expect(authorize({ email: 'a@b.com', password: 'pass' })).rejects.toThrow(
-      'Please verify your email first',
+      EMAIL_NOT_VERIFIED,
     );
   });
 
