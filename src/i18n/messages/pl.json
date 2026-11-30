@@ -242,6 +242,7 @@
     "avatarOnlyImages": "Dozwolone są tylko pliki graficzne",
     "avatarMaxSize": "Plik musi być mniejszy niż 5 MB",
     "avatarUploadFailed": "Przesyłanie nie powiodło się",
+    "avatarTooManyUploads": "Zbyt wiele prób przesłania. Spróbuj ponownie później.",
     "removePhoto": "Usuń zdjęcie",
     "heroSettingsLabel": "Ustawienia profilu",
     "profileNavLabel": "Sekcje profilu",

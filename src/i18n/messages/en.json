@@ -242,6 +242,7 @@
     "avatarOnlyImages": "Only image files are allowed",
     "avatarMaxSize": "File size must be under 5MB",
     "avatarUploadFailed": "Upload failed",
+    "avatarTooManyUploads": "Too many uploads. Please try again later.",
     "removePhoto": "Remove photo",
     "heroSettingsLabel": "Profile settings",
     "profileNavLabel": "Profile sections",

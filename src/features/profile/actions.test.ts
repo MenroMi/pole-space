@@ -58,6 +58,10 @@ vi.mock('bcryptjs', () => ({
   },
 }));
 
+vi.mock('@/shared/lib/ratelimit', () => ({
+  avatarUploadRatelimit: { limit: vi.fn(async () => ({ success: true })) },
+}));
+
 vi.mock('@/shared/lib/cloudinary', () => ({
   cloudinary: {
     uploader: {
@@ -73,6 +77,8 @@ import { prisma } from '@/shared/lib/prisma';
 import bcrypt from 'bcryptjs';
 import { cloudinary } from '@/shared/lib/cloudinary';
 import { getActiveSessionUser } from '@/shared/lib/session-user';
+import { avatarUploadRatelimit } from '@/shared/lib/ratelimit';
+import { TOO_MANY_REQUESTS } from '@/shared/lib/error-codes';
 
 const mockRevalidatePath = revalidatePath as ReturnType<typeof vi.fn>;
 
@@ -111,7 +117,10 @@ const mockBcryptCompare = bcrypt.compare as ReturnType<typeof vi.fn>;
 const mockBcryptHash = bcrypt.hash as ReturnType<typeof vi.fn>;
 const mockUploadStream = cloudinary.uploader.upload_stream as ReturnType<typeof vi.fn>;
 
+const mockAvatarLimit = avatarUploadRatelimit.limit as ReturnType<typeof vi.fn>;
+
 const session = { user: { id: 'user-123' } };
+const JPEG_BYTES = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...Array(16).fill(0)]);
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -291,7 +300,7 @@ describe('uploadAvatarAction', () => {
     );
     mockUserUpdate.mockResolvedValue({ id: 'user-123' });
     const formData = new FormData();
-    formData.append('avatar', new File(['data'], 'photo.jpg', { type: 'image/jpeg' }));
+    formData.append('avatar', new File([JPEG_BYTES], 'photo.jpg', { type: 'image/jpeg' }));
     const result = await uploadAvatarAction(formData);
     expect(result).toEqual({
       success: true,
@@ -301,6 +310,28 @@ describe('uploadAvatarAction', () => {
       where: { id: 'user-123' },
       data: { image: 'https://res.cloudinary.com/test/image/upload/user-user-123' },
     });
+  });
+});
+
+describe('uploadAvatarAction hardening', () => {
+  it('rejects a file whose bytes are not an image, whatever its MIME type', async () => {
+    mockAuth.mockResolvedValue(session);
+    const formData = new FormData();
+    formData.append('avatar', new File(['<svg onload=x>'], 'fake.jpg', { type: 'image/jpeg' }));
+    const result = await uploadAvatarAction(formData);
+    expect(result).toEqual({ success: false, error: 'Only image files are allowed' });
+    expect(mockUploadStream).not.toHaveBeenCalled();
+  });
+
+  it('returns TOO_MANY_REQUESTS and skips the upload when the user is rate-limited', async () => {
+    mockAuth.mockResolvedValue(session);
+    mockAvatarLimit.mockResolvedValueOnce({ success: false });
+    const formData = new FormData();
+    formData.append('avatar', new File([JPEG_BYTES], 'photo.jpg', { type: 'image/jpeg' }));
+    const result = await uploadAvatarAction(formData);
+    expect(result).toEqual({ success: false, error: TOO_MANY_REQUESTS });
+    expect(mockAvatarLimit).toHaveBeenCalledWith('user-123');
+    expect(mockUploadStream).not.toHaveBeenCalled();
   });
 });
 

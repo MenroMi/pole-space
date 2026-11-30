@@ -14,6 +14,7 @@ const REQUIRED_KEYS = [
   'auth.verifyEmail.rateLimitedBody',
   'landing.haveAccount',
   'landing.logIn',
+  'profile.avatarTooManyUploads',
 ];
 
 function lookup(messages: unknown, path: string): unknown {

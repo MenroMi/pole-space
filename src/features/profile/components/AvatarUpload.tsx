@@ -6,8 +6,16 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/shared/components/ui/button';
+import { TOO_MANY_REQUESTS } from '@/shared/lib/error-codes';
 
 import { removeAvatarAction, uploadAvatarAction } from '../actions';
+
+// The action answers with English sentences or error codes, so they're mapped to message keys here.
+const SERVER_ERROR_KEYS = {
+  'Only image files are allowed': 'avatarOnlyImages',
+  'File size must be under 5MB': 'avatarMaxSize',
+  [TOO_MANY_REQUESTS]: 'avatarTooManyUploads',
+} as const;
 
 type AvatarUploadProps = {
   currentImage: string | null;
@@ -68,7 +76,8 @@ export default function AvatarUpload({ currentImage, onUploadSuccess }: AvatarUp
       formData.append('avatar', file);
       const result = await uploadAvatarAction(formData);
       if (!result.success) {
-        setError(result.error ?? t('avatarUploadFailed'));
+        const key = SERVER_ERROR_KEYS[result.error as keyof typeof SERVER_ERROR_KEYS];
+        setError(t(key ?? 'avatarUploadFailed'));
       } else {
         await update({ picture: result.imageUrl });
         onUploadSuccess();
