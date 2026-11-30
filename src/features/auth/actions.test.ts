@@ -24,6 +24,7 @@ vi.mock('@/shared/lib/prisma', () => ({
       create: vi.fn(),
       delete: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
     },
     $transaction: vi.fn(),
     verificationToken: {
@@ -119,6 +120,7 @@ const mockForgotPasswordLimit = forgotPasswordRatelimit.limit as ReturnType<type
 const mockResetPasswordLimit = resetPasswordRatelimit.limit as ReturnType<typeof vi.fn>;
 const mockEmailStatusLimit = emailStatusRatelimit.limit as ReturnType<typeof vi.fn>;
 const mockTransaction = prisma.$transaction as unknown as ReturnType<typeof vi.fn>;
+const mockUserUpdateMany = prisma.user.updateMany as ReturnType<typeof vi.fn>;
 const mockDeleteManyResetTokens = prisma.passwordResetToken.deleteMany as ReturnType<typeof vi.fn>;
 const mockGenResetToken = generateResetToken as ReturnType<typeof vi.fn>;
 const mockDeleteResetTokensByEmail = deleteResetTokensByEmail as ReturnType<typeof vi.fn>;
@@ -538,7 +540,7 @@ describe('resetPasswordAction', () => {
     const result = await resetPasswordAction('missing-token', 'NewPass1!');
 
     expect(result).toEqual({ error: 'invalid' });
-    expect(mockUserUpdate).not.toHaveBeenCalled();
+    expect(mockUserUpdateMany).not.toHaveBeenCalled();
   });
 
   it('returns { error: "expired" } when token is expired', async () => {
@@ -552,7 +554,7 @@ describe('resetPasswordAction', () => {
     const result = await resetPasswordAction('old-token', 'NewPass1!');
 
     expect(result).toEqual({ error: 'expired' });
-    expect(mockUserUpdate).not.toHaveBeenCalled();
+    expect(mockUserUpdateMany).not.toHaveBeenCalled();
   });
 
   it('returns error for invalid password (fails complexity)', async () => {
@@ -566,7 +568,7 @@ describe('resetPasswordAction', () => {
     const result = await resetPasswordAction('valid-token', 'weakpassword');
 
     expect(result).toEqual({ error: 'Invalid password' });
-    expect(mockUserUpdate).not.toHaveBeenCalled();
+    expect(mockUserUpdateMany).not.toHaveBeenCalled();
   });
 
   it('updates password and deletes all reset tokens in one transaction, then redirects', async () => {
@@ -577,12 +579,13 @@ describe('resetPasswordAction', () => {
       expiresAt: new Date(Date.now() + 60_000),
       locale: 'pl',
     });
-    mockUserUpdate.mockReturnValue('update-op');
+    mockUserUpdateMany.mockReturnValue('update-op');
     mockDeleteManyResetTokens.mockReturnValue('delete-op');
+    mockTransaction.mockResolvedValue([{ count: 1 }, { count: 1 }]);
 
     await expect(resetPasswordAction('valid-token', 'NewPass1!')).rejects.toThrow('NEXT_REDIRECT');
 
-    expect(mockUserUpdate).toHaveBeenCalledWith({
+    expect(mockUserUpdateMany).toHaveBeenCalledWith({
       where: { email: 'user@example.com' },
       data: { password: 'hashed_pw' },
     });
@@ -591,6 +594,22 @@ describe('resetPasswordAction', () => {
     });
     expect(mockTransaction).toHaveBeenCalledWith(['update-op', 'delete-op']);
     expect(mockRedirect).toHaveBeenCalledWith('/pl/login?reset=true');
+  });
+
+  it('returns invalid instead of throwing when the account no longer exists', async () => {
+    mockFindResetToken.mockResolvedValue({
+      id: '1',
+      email: 'gone@example.com',
+      token: 'valid-token',
+      expiresAt: new Date(Date.now() + 60_000),
+      locale: 'pl',
+    });
+    mockTransaction.mockResolvedValue([{ count: 0 }, { count: 1 }]);
+
+    await expect(resetPasswordAction('valid-token', 'NewPass1!')).resolves.toEqual({
+      error: 'invalid',
+    });
+    expect(mockRedirect).not.toHaveBeenCalled();
   });
 });
 

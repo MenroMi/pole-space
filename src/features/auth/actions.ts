@@ -203,11 +203,12 @@ export async function resetPasswordAction(
   const tokenLocale = (record.locale ?? defaultLocale) as Locale;
 
   const hashed = await bcrypt.hash(newPassword, 10);
-  // deleteMany (not delete) so a double submit doesn't 500 on the already-consumed token.
-  await prisma.$transaction([
-    prisma.user.update({ where: { email: record.email }, data: { password: hashed } }),
+  // Many-variants don't throw: a double submit finds no token, and a deleted account updates no row.
+  const [updated] = await prisma.$transaction([
+    prisma.user.updateMany({ where: { email: record.email }, data: { password: hashed } }),
     prisma.passwordResetToken.deleteMany({ where: { email: record.email } }),
   ]);
+  if (updated.count === 0) return { error: 'invalid' };
 
   redirect(`/${tokenLocale}/login?reset=true`);
 }
