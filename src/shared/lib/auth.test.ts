@@ -38,14 +38,14 @@ import { signinRatelimit } from '@/shared/lib/ratelimit';
 import { authConfig } from './auth';
 
 const getJwt = () =>
-  authConfig.callbacks?.jwt as (params: {
+  authConfig.callbacks?.jwt as unknown as (params: {
     token: Record<string, unknown>;
     user?: Record<string, unknown>;
     account?: Record<string, unknown>;
     profile?: Record<string, unknown>;
     trigger?: string;
     session?: unknown;
-  }) => Record<string, unknown>;
+  }) => Promise<Record<string, unknown>>;
 
 const getSession = () =>
   authConfig.callbacks?.session as unknown as (params: {
@@ -162,6 +162,59 @@ describe('jwt callback', () => {
       session: {},
     });
     expect(token.picture).toBe('https://old.jpg');
+  });
+});
+
+describe('jwt callback — session check', () => {
+  const activeAccount = {
+    role: 'USER',
+    blockedAt: null,
+    passwordChangedAt: null,
+    firstName: null,
+    lastName: null,
+    image: null,
+  };
+  const existingToken = { sub: 'user-1', authTime: 1000 };
+
+  it('keeps a session whose account is still active', async () => {
+    mockFindUnique.mockResolvedValue({ ...activeAccount, passwordChangedAt: new Date(500) });
+    expect(await getJwt()({ token: existingToken })).toEqual(existingToken);
+    expect(mockFindUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'user-1' } }),
+    );
+  });
+
+  it('ends the session when the account was deleted', async () => {
+    mockFindUnique.mockResolvedValue(null);
+    expect(await getJwt()({ token: existingToken })).toBeNull();
+  });
+
+  it('ends the session when the account is blocked', async () => {
+    mockFindUnique.mockResolvedValue({ ...activeAccount, blockedAt: new Date() });
+    expect(await getJwt()({ token: existingToken })).toBeNull();
+  });
+
+  it('ends a session that signed in before the last password change', async () => {
+    mockFindUnique.mockResolvedValue({ ...activeAccount, passwordChangedAt: new Date(2000) });
+    expect(await getJwt()({ token: existingToken })).toBeNull();
+  });
+
+  it('ends a session on update() too', async () => {
+    mockFindUnique.mockResolvedValue(null);
+    expect(await getJwt()({ token: existingToken, trigger: 'update', session: {} })).toBeNull();
+  });
+
+  it('skips the lookup at sign-in, where the user was just checked', async () => {
+    await getJwt()({ token: { sub: 'user-1' }, user: { role: 'USER' } });
+    expect(mockFindUnique).not.toHaveBeenCalled();
+  });
+
+  it('keeps the session when the lookup fails, so a DB outage signs nobody out', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockFindUnique.mockRejectedValue(new Error('db down'));
+    expect(await getJwt()({ token: existingToken })).toEqual(existingToken);
+    expect(consoleError).toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 });
 

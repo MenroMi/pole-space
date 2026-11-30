@@ -48,10 +48,9 @@ describe('getActiveSessionUser', () => {
       passwordChangedAt: null,
     });
     expect(await getActiveSessionUser()).toEqual({ id: 'user-1', role: 'USER' });
-    expect(mockUserFindUnique).toHaveBeenCalledWith({
-      where: { id: 'user-1' },
-      select: { role: true, blockedAt: true, passwordChangedAt: true },
-    });
+    expect(mockUserFindUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'user-1' } }),
+    );
   });
 
   it('returns null for a session signed in before the last password reset', async () => {

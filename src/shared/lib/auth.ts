@@ -12,6 +12,7 @@ import { getOAuthPicture } from './oauth-picture';
 import { DUMMY_PASSWORD_HASH } from './password-hash';
 import { prisma } from './prisma';
 import { signinRatelimit } from './ratelimit';
+import { findSessionAccount, isSessionAccountActive } from './session-account';
 
 const baseAdapter = PrismaAdapter(prisma);
 
@@ -70,6 +71,19 @@ export const authConfig = {
   ],
   callbacks: {
     ...authBaseConfig.callbacks,
+    async jwt(params) {
+      const token = await authBaseConfig.callbacks.jwt(params);
+      // Returning null makes next-auth clear the session cookie; sign-in itself was just checked by authorize/signIn.
+      if (params.user || !token.sub) return token;
+      try {
+        const account = await findSessionAccount(token.sub);
+        return isSessionAccountActive(account, token.authTime) ? token : null;
+      } catch (err) {
+        // A thrown error would also clear the cookie, signing everyone out during a DB outage; guarded actions re-check.
+        console.error('[auth] session check failed:', err);
+        return token;
+      }
+    },
     async signIn({ user, account, profile }) {
       if ((account?.type === 'oidc' || account?.type === 'oauth') && user.email) {
         const email = normalizeEmail(user.email);
