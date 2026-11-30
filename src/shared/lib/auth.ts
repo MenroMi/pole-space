@@ -21,8 +21,14 @@ export const authConfig = {
     // Our schema uses firstName instead of the standard NextAuth 'name' field
     createUser: (user: Parameters<NonNullable<typeof baseAdapter.createUser>>[0]) => {
       const { name, ...rest } = user;
-      return baseAdapter.createUser!({ ...rest, firstName: name ?? null } as typeof user);
+      return baseAdapter.createUser!({
+        ...rest,
+        email: normalizeEmail(rest.email),
+        firstName: name ?? null,
+      } as typeof user);
     },
+    // OAuth providers may return a mixed-case email; without this it misses the lowercased row and creates a duplicate.
+    getUserByEmail: (email: string) => baseAdapter.getUserByEmail!(normalizeEmail(email)),
   },
   providers: [
     Google({
@@ -62,9 +68,10 @@ export const authConfig = {
     ...authBaseConfig.callbacks,
     async signIn({ user, account, profile }) {
       if ((account?.type === 'oidc' || account?.type === 'oauth') && user.email) {
+        const email = normalizeEmail(user.email);
         try {
           const existing = await prisma.user.findUnique({
-            where: { email: user.email },
+            where: { email },
             select: { firstName: true, image: true, blockedAt: true },
           });
           if (existing?.blockedAt) return '/login?error=AccountBlocked';
@@ -76,7 +83,7 @@ export const authConfig = {
             const picture = getOAuthPicture(profile);
             if (picture && !existing.image) updates.image = picture;
             if (Object.keys(updates).length > 0) {
-              await prisma.user.update({ where: { email: user.email }, data: updates });
+              await prisma.user.update({ where: { email }, data: updates });
             }
           }
         } catch (err) {
