@@ -18,10 +18,13 @@ const mockGetActiveSessionUser = vi.mocked(getActiveSessionUser);
 describe('AdminLayout', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('redirects home when there is no active user (no session, deleted or blocked)', async () => {
+  it('sends a session the server rejected (deleted, blocked, reset) to the session-ended login', async () => {
     mockGetActiveSessionUser.mockResolvedValue(null);
     await expect(AdminLayout({ children: 'admin' })).rejects.toThrow('NEXT_REDIRECT');
-    expect(redirect).toHaveBeenCalledWith({ href: '/', locale: 'pl' });
+    expect(redirect).toHaveBeenCalledWith({
+      href: { pathname: '/login', query: { session: 'ended' } },
+      locale: 'pl',
+    });
   });
 
   it('redirects home when the DB role is not ADMIN (demoted after sign-in)', async () => {

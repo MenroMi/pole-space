@@ -57,6 +57,17 @@ describe('getProtectedRedirect', () => {
     expect(url!.pathname).toBe('/pl/catalog');
   });
 
+  it('lets a session the server already ended through to /login, so the page can clear it', () => {
+    expect(
+      getProtectedRedirect('/pl/login', true, 'http://localhost', '?session=ended'),
+    ).toBeNull();
+  });
+
+  it('still bounces a session-ended marker away from signup', () => {
+    const url = getProtectedRedirect('/pl/signup', true, 'http://localhost', '?session=ended');
+    expect(url!.pathname).toBe('/pl/catalog');
+  });
+
   it('redirects authenticated user from /en/signup to /en/catalog', () => {
     const url = getProtectedRedirect('/en/signup', true, 'http://localhost');
     expect(url).not.toBeNull();

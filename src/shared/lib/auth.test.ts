@@ -1,6 +1,9 @@
 import bcrypt from 'bcryptjs';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+import { EMAIL_NOT_VERIFIED } from './error-codes';
+import { DUMMY_PASSWORD_HASH } from './password-hash';
+
 vi.mock('@/shared/lib/ratelimit', () => ({
   signinRatelimit: { limit: vi.fn().mockResolvedValue({ success: true }) },
 }));
@@ -35,14 +38,14 @@ import { signinRatelimit } from '@/shared/lib/ratelimit';
 import { authConfig } from './auth';
 
 const getJwt = () =>
-  authConfig.callbacks?.jwt as (params: {
+  authConfig.callbacks?.jwt as unknown as (params: {
     token: Record<string, unknown>;
     user?: Record<string, unknown>;
     account?: Record<string, unknown>;
     profile?: Record<string, unknown>;
     trigger?: string;
     session?: unknown;
-  }) => Record<string, unknown>;
+  }) => Promise<Record<string, unknown>>;
 
 const getSession = () =>
   authConfig.callbacks?.session as unknown as (params: {
@@ -75,6 +78,24 @@ describe('authConfig', () => {
 });
 
 describe('jwt callback', () => {
+  it('stamps authTime at sign-in', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000);
+    const token = await getJwt()({ token: {}, user: { role: 'USER' } });
+    expect(token.authTime).toBe(1_700_000_000_000);
+    vi.restoreAllMocks();
+  });
+
+  it('keeps authTime on refresh and ignores one sent through update()', async () => {
+    const jwt = getJwt();
+    expect((await jwt({ token: { authTime: 5 } })).authTime).toBe(5);
+    const updated = await jwt({
+      token: { authTime: 5 },
+      trigger: 'update',
+      session: { authTime: Date.now() },
+    });
+    expect(updated.authTime).toBe(5);
+  });
+
   it('sets name from firstName and lastName on sign-in', async () => {
     const jwt = getJwt();
     const token = await jwt({
@@ -141,6 +162,59 @@ describe('jwt callback', () => {
       session: {},
     });
     expect(token.picture).toBe('https://old.jpg');
+  });
+});
+
+describe('jwt callback — session check', () => {
+  const activeAccount = {
+    role: 'USER',
+    blockedAt: null,
+    passwordChangedAt: null,
+    firstName: null,
+    lastName: null,
+    image: null,
+  };
+  const existingToken = { sub: 'user-1', authTime: 1000 };
+
+  it('keeps a session whose account is still active', async () => {
+    mockFindUnique.mockResolvedValue({ ...activeAccount, passwordChangedAt: new Date(500) });
+    expect(await getJwt()({ token: existingToken })).toEqual(existingToken);
+    expect(mockFindUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'user-1' } }),
+    );
+  });
+
+  it('ends the session when the account was deleted', async () => {
+    mockFindUnique.mockResolvedValue(null);
+    expect(await getJwt()({ token: existingToken })).toBeNull();
+  });
+
+  it('ends the session when the account is blocked', async () => {
+    mockFindUnique.mockResolvedValue({ ...activeAccount, blockedAt: new Date() });
+    expect(await getJwt()({ token: existingToken })).toBeNull();
+  });
+
+  it('ends a session that signed in before the last password change', async () => {
+    mockFindUnique.mockResolvedValue({ ...activeAccount, passwordChangedAt: new Date(2000) });
+    expect(await getJwt()({ token: existingToken })).toBeNull();
+  });
+
+  it('ends a session on update() too', async () => {
+    mockFindUnique.mockResolvedValue(null);
+    expect(await getJwt()({ token: existingToken, trigger: 'update', session: {} })).toBeNull();
+  });
+
+  it('skips the lookup at sign-in, where the user was just checked', async () => {
+    await getJwt()({ token: { sub: 'user-1' }, user: { role: 'USER' } });
+    expect(mockFindUnique).not.toHaveBeenCalled();
+  });
+
+  it('keeps the session when the lookup fails, so a DB outage signs nobody out', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockFindUnique.mockRejectedValue(new Error('db down'));
+    expect(await getJwt()({ token: existingToken })).toEqual(existingToken);
+    expect(consoleError).toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 });
 
@@ -213,6 +287,14 @@ describe('jwt callback — credentials branch', () => {
 });
 
 describe('session callback', () => {
+  it('exposes authTime so server guards can compare it with passwordChangedAt', () => {
+    const result = getSession()({
+      session: { user: {}, expires: '' },
+      token: { sub: 'user-1', authTime: 42 },
+    });
+    expect(result.user.authTime).toBe(42);
+  });
+
   it('sets session.user.image from token.picture', () => {
     const session = getSession();
     const result = session({
@@ -476,7 +558,7 @@ describe('authorize', () => {
     mockRatelimit.mockResolvedValue({ success: true });
     mockFindUnique.mockResolvedValue(null);
     const authorize = getAuthorize();
-    await expect(authorize({ email: ' A@B.com ', password: 'pass' })).rejects.toThrow();
+    await authorize({ email: ' A@B.com ', password: 'pass' });
     expect(mockRatelimit).toHaveBeenCalledWith('a@b.com');
     expect(mockFindUnique).toHaveBeenCalledWith({ where: { email: 'a@b.com' } });
   });
@@ -490,19 +572,44 @@ describe('authorize', () => {
     expect(mockFindUnique).not.toHaveBeenCalled();
   });
 
-  it('throws if user not found', async () => {
+  it('answers an unknown email like a wrong password, after the same bcrypt work', async () => {
     mockFindUnique.mockResolvedValue(null);
+    mockCompare.mockResolvedValue(false);
+    const authorize = getAuthorize();
+    expect(await authorize({ email: 'a@b.com', password: 'pass' })).toBeNull();
+    expect(mockCompare).toHaveBeenCalledWith('pass', DUMMY_PASSWORD_HASH);
+  });
+
+  it('throws EMAIL_NOT_VERIFIED only when the password is right', async () => {
+    mockFindUnique.mockResolvedValue({ id: '1', password: 'hashed', emailVerified: null });
+    mockCompare.mockResolvedValue(true);
     const authorize = getAuthorize();
     await expect(authorize({ email: 'a@b.com', password: 'pass' })).rejects.toThrow(
-      'find your account',
+      EMAIL_NOT_VERIFIED,
     );
   });
 
-  it('throws if emailVerified is null', async () => {
+  it('hides that the email is unverified when the password is wrong', async () => {
     mockFindUnique.mockResolvedValue({ id: '1', password: 'hashed', emailVerified: null });
+    mockCompare.mockResolvedValue(false);
     const authorize = getAuthorize();
-    await expect(authorize({ email: 'a@b.com', password: 'pass' })).rejects.toThrow(
-      'Please verify your email first',
+    expect(await authorize({ email: 'a@b.com', password: 'wrong' })).toBeNull();
+  });
+
+  it('hides a block when the password is wrong and reveals it when right', async () => {
+    const blocked = {
+      id: '1',
+      password: 'hashed',
+      emailVerified: new Date(),
+      blockedAt: new Date(),
+    };
+    mockFindUnique.mockResolvedValue(blocked);
+    const authorize = getAuthorize();
+    mockCompare.mockResolvedValue(false);
+    expect(await authorize({ email: 'a@b.com', password: 'wrong' })).toBeNull();
+    mockCompare.mockResolvedValue(true);
+    await expect(authorize({ email: 'a@b.com', password: 'right' })).rejects.toThrow(
+      'AccountBlocked',
     );
   });
 
@@ -523,11 +630,11 @@ describe('authorize', () => {
     expect(result).toEqual(user);
   });
 
-  it('throws if user has no password (OAuth-only account)', async () => {
+  it('answers an OAuth-only account like a wrong password', async () => {
     mockFindUnique.mockResolvedValue({ id: '1', password: null, emailVerified: new Date() });
+    mockCompare.mockResolvedValue(false);
     const authorize = getAuthorize();
-    await expect(authorize({ email: 'a@b.com', password: 'pass' })).rejects.toThrow(
-      'Please sign in with Google or Facebook',
-    );
+    expect(await authorize({ email: 'a@b.com', password: 'pass' })).toBeNull();
+    expect(mockCompare).toHaveBeenCalledTimes(1);
   });
 });

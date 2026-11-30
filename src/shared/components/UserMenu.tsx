@@ -4,7 +4,7 @@ import { signOut } from 'next-auth/react';
 import { useTranslations } from 'next-intl';
 import React, { useState } from 'react';
 
-import { Link } from '@/i18n/navigation';
+import { Link, useRouter } from '@/i18n/navigation';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -23,6 +23,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/shared/components/ui/dropdown-menu';
+import { SESSION_ENDED_QUERY, sessionEndedOnServer } from '@/shared/lib/session-ended';
 
 type UserMenuProps = {
   user: { name: string | null; image: string | null } | null;
@@ -34,12 +35,21 @@ export default function UserMenu({ user, role }: UserMenuProps) {
   const tc = useTranslations('common');
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [signOutError, setSignOutError] = useState<boolean>(false);
+  const router = useRouter();
 
   const NAV_ITEMS = [
     { label: t('profile'), href: '/profile' },
     { label: t('settings'), href: '/profile/settings' },
     ...(role === 'ADMIN' ? [{ label: t('admin'), href: '/admin' }] : []),
   ];
+
+  // The header sits in a layout that client navigation doesn't re-render, so it can outlive the session.
+  const handleMenuOpenChange = async (open: boolean) => {
+    if (!open || !user) return;
+    if (await sessionEndedOnServer()) {
+      router.replace({ pathname: '/login', query: SESSION_ENDED_QUERY });
+    }
+  };
 
   const handleDialogOpenChange = (open: boolean) => {
     setConfirmOpen(open);
@@ -48,7 +58,7 @@ export default function UserMenu({ user, role }: UserMenuProps) {
 
   return (
     <>
-      <DropdownMenu>
+      <DropdownMenu onOpenChange={handleMenuOpenChange}>
         <DropdownMenuTrigger asChild>
           <button
             type="button"

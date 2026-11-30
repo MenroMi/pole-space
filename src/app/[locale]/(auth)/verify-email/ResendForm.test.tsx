@@ -42,7 +42,7 @@ describe('ResendForm — visibilitychange', () => {
   it('calls router.replace(/catalog) when tab gains focus and email is verified', async () => {
     mockCheckVerified.mockResolvedValue(true);
 
-    render(<ResendForm action={vi.fn()} email="alice@example.com" />);
+    render(<ResendForm action={vi.fn()} />);
 
     Object.defineProperty(document, 'visibilityState', {
       value: 'visible',
@@ -51,7 +51,7 @@ describe('ResendForm — visibilitychange', () => {
     document.dispatchEvent(new Event('visibilitychange'));
 
     await waitFor(() => {
-      expect(mockCheckVerified).toHaveBeenCalledWith('alice@example.com');
+      expect(mockCheckVerified).toHaveBeenCalledWith();
       expect(mockReplace).toHaveBeenCalledWith('/catalog');
     });
   });
@@ -59,7 +59,7 @@ describe('ResendForm — visibilitychange', () => {
   it('does not redirect when tab gains focus but email is not yet verified', async () => {
     mockCheckVerified.mockResolvedValue(false);
 
-    render(<ResendForm action={vi.fn()} email="alice@example.com" />);
+    render(<ResendForm action={vi.fn()} />);
 
     Object.defineProperty(document, 'visibilityState', {
       value: 'visible',
@@ -68,7 +68,7 @@ describe('ResendForm — visibilitychange', () => {
     document.dispatchEvent(new Event('visibilitychange'));
 
     await waitFor(() => {
-      expect(mockCheckVerified).toHaveBeenCalledWith('alice@example.com');
+      expect(mockCheckVerified).toHaveBeenCalledWith();
     });
     expect(mockReplace).not.toHaveBeenCalled();
   });
@@ -79,9 +79,7 @@ describe('ResendForm — handleAction', () => {
     mockCheckVerified.mockResolvedValue(true);
     const mockAction = vi.fn().mockResolvedValue(undefined);
 
-    const { container, getByRole } = render(
-      <ResendForm action={mockAction} email="alice@example.com" />,
-    );
+    const { container, getByRole } = render(<ResendForm action={mockAction} />);
 
     await act(async () => {
       fireEvent.submit(container.querySelector('form')!);
@@ -98,9 +96,7 @@ describe('ResendForm — handleAction', () => {
     mockCheckVerified.mockResolvedValue(false);
     const mockAction = vi.fn().mockResolvedValue(undefined);
 
-    const { getByRole, container } = render(
-      <ResendForm action={mockAction} email="alice@example.com" />,
-    );
+    const { getByRole, container } = render(<ResendForm action={mockAction} />);
 
     await act(async () => {
       fireEvent.submit(container.querySelector('form')!);
@@ -125,33 +121,33 @@ describe('ResendForm — polling', () => {
   it('redirects to /catalog when 5s polling detects verified email', async () => {
     mockCheckVerified.mockResolvedValue(true);
 
-    render(<ResendForm action={vi.fn()} email="alice@example.com" />);
+    render(<ResendForm action={vi.fn()} />);
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000);
     });
 
-    expect(mockCheckVerified).toHaveBeenCalledWith('alice@example.com');
+    expect(mockCheckVerified).toHaveBeenCalledWith();
     expect(mockReplace).toHaveBeenCalledWith('/catalog');
   });
 
   it('does not redirect when polling returns not yet verified', async () => {
     mockCheckVerified.mockResolvedValue(false);
 
-    render(<ResendForm action={vi.fn()} email="alice@example.com" />);
+    render(<ResendForm action={vi.fn()} />);
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000);
     });
 
-    expect(mockCheckVerified).toHaveBeenCalledWith('alice@example.com');
+    expect(mockCheckVerified).toHaveBeenCalledWith();
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
   it('redirects only once when polling and visibilitychange both detect verification', async () => {
     mockCheckVerified.mockResolvedValue(true);
 
-    render(<ResendForm action={vi.fn()} email="alice@example.com" />);
+    render(<ResendForm action={vi.fn()} />);
 
     await act(async () => {
       document.dispatchEvent(new Event('visibilitychange'));
@@ -164,7 +160,7 @@ describe('ResendForm — polling', () => {
   it('does not call check when visibilitychange fires while tab is hidden', async () => {
     mockCheckVerified.mockResolvedValue(false);
 
-    render(<ResendForm action={vi.fn()} email="alice@example.com" />);
+    render(<ResendForm action={vi.fn()} />);
 
     Object.defineProperty(document, 'visibilityState', {
       value: 'hidden',
@@ -184,7 +180,7 @@ describe('ResendForm — polling', () => {
     const clearIntervalSpy = vi.spyOn(global, 'clearInterval');
     const removeListenerSpy = vi.spyOn(document, 'removeEventListener');
 
-    const { unmount } = render(<ResendForm action={vi.fn()} email="alice@example.com" />);
+    const { unmount } = render(<ResendForm action={vi.fn()} />);
     unmount();
 
     expect(clearIntervalSpy).toHaveBeenCalled();

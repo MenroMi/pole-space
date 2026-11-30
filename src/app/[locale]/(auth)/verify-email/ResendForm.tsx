@@ -27,9 +27,9 @@ function SubmitButton({ remaining }: { remaining: number }) {
   );
 }
 
-type Props = { action: () => Promise<void>; initialRemaining?: number; email: string };
+type Props = { action: () => Promise<void>; initialRemaining?: number };
 
-export function ResendForm({ action, initialRemaining = 0, email }: Props) {
+export function ResendForm({ action, initialRemaining = 0 }: Props) {
   const [remaining, setRemaining] = useState(initialRemaining);
   const intervalRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   const router = useRouter();
@@ -44,7 +44,7 @@ export function ResendForm({ action, initialRemaining = 0, email }: Props) {
     async function checkAndRedirect() {
       if (redirectingRef.current) return;
       try {
-        const verified = await checkEmailVerifiedAction(email);
+        const verified = await checkEmailVerifiedAction();
         if (verified && !redirectingRef.current) {
           redirectingRef.current = true;
           router.replace('/catalog');
@@ -65,7 +65,7 @@ export function ResendForm({ action, initialRemaining = 0, email }: Props) {
       clearInterval(pollInterval);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [email, router]);
+  }, [router]);
 
   function startCountdown(seconds: number) {
     clearInterval(intervalRef.current);
@@ -82,7 +82,7 @@ export function ResendForm({ action, initialRemaining = 0, email }: Props) {
   }
 
   async function handleAction() {
-    const alreadyVerified = await checkEmailVerifiedAction(email);
+    const alreadyVerified = await checkEmailVerifiedAction();
     if (alreadyVerified) {
       router.replace('/catalog');
       return;

@@ -46,7 +46,7 @@ Prisma CLI commands read `DATABASE_URL` from `.env` (via `prisma.config.ts`), wh
 
 Seeds live in `prisma/` and run with `npx tsx`, e.g. `npx tsx prisma/seed.ts` (moves), then `seed-tags.ts`, `seed-move-detail.ts`, `seed-coach-notes.ts`. `seed-progress.ts` needs `SEED_USER_EMAIL`.
 
-> `prisma/seed.ts` wipes the target database first. Run it only against a development database.
+> `prisma/seed.ts` wipes every move, progress row and favourite on the target database first. It refuses to run until you confirm the host it prints: `SEED_CONFIRM_HOST=<host> npx tsx prisma/seed.ts`. If `PROD_DATABASE_URL` is set, it also refuses that database, even when confirmed.
 
 ## Scripts
 

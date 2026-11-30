@@ -64,10 +64,10 @@
     "verifyEmail": {
       "sentHeading": "check your inbox.",
       "sentBody": "we sent a verification link to your email. it expires in 24 hours.",
+      "pendingHeading": "confirm your email.",
+      "pendingBody": "your email isn't verified yet. send yourself a new verification link.",
       "expiredHeading": "link expired.",
       "expiredBody": "your verification link has expired. enter your email to get a new one.",
-      "sendFailedHeading": "couldn't send email.",
-      "sendFailedBody": "we failed to deliver your verification email. please try again.",
       "invalidHeading": "invalid link.",
       "invalidBody": "this verification link is invalid. please sign up again.",
       "serverHeading": "something went wrong.",
@@ -120,7 +120,6 @@
       "oauthSignin": "Could not start sign-in. Please try again.",
       "oauthGeneric": "Sign-in failed. Please try again.",
       "accountBlocked": "Your account has been blocked. If you believe this is a mistake, contact us at support@pole-space.com.",
-      "pleaseSignInWithOAuth": "This account uses Google or Facebook sign-in. Please use one of the buttons below.",
       "serviceUnavailable": "This operation is temporarily unavailable. Please contact us at support@pole-space.com.",
       "generic": "Something went wrong. Please try again."
     },
@@ -242,6 +241,7 @@
     "avatarOnlyImages": "Only image files are allowed",
     "avatarMaxSize": "File size must be under 5MB",
     "avatarUploadFailed": "Upload failed",
+    "avatarTooManyUploads": "Too many uploads. Please try again later.",
     "removePhoto": "Remove photo",
     "heroSettingsLabel": "Profile settings",
     "profileNavLabel": "Profile sections",

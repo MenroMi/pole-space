@@ -3,6 +3,8 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+import { EMAIL_NOT_VERIFIED } from '@/shared/lib/error-codes';
+
 import { LoginForm } from './LoginForm';
 
 vi.mock('@/features/auth/actions', () => ({
@@ -105,6 +107,22 @@ describe('LoginForm', () => {
     expect(await screen.findByText('tooManyRequests')).toBeInTheDocument();
   });
 
+  it('shows the verify-email error with a resend link for an unverified account', async () => {
+    mockLoginAction.mockResolvedValue({ error: EMAIL_NOT_VERIFIED });
+    const user = userEvent.setup();
+    render(<LoginForm />);
+
+    await user.type(screen.getByLabelText(/email/i), 'a@b.com');
+    await user.type(screen.getByPlaceholderText('••••••••'), 'password123');
+    await user.click(screen.getByRole('button', { name: 'submit' }));
+
+    expect(await screen.findByText(/verifyEmailFirst/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'resendVerificationLink' })).toHaveAttribute(
+      'href',
+      '/verify-email?sent=true',
+    );
+  });
+
   it('displays server error returned from loginAction', async () => {
     mockLoginAction.mockResolvedValue({ error: 'Invalid credentials' });
     const user = userEvent.setup();
@@ -115,18 +133,6 @@ describe('LoginForm', () => {
     await user.click(screen.getByRole('button', { name: 'submit' }));
 
     expect(await screen.findByText('invalidCredentials')).toBeInTheDocument();
-  });
-
-  it('displays pleaseSignInWithOAuth error when OAuth-only account tries credentials login', async () => {
-    mockLoginAction.mockResolvedValue({ error: 'Please sign in with Google or Facebook' });
-    const user = userEvent.setup();
-    render(<LoginForm />);
-
-    await user.type(screen.getByLabelText(/email/i), 'a@b.com');
-    await user.type(screen.getByPlaceholderText('••••••••'), 'password123');
-    await user.click(screen.getByRole('button', { name: 'submit' }));
-
-    expect(await screen.findByText('pleaseSignInWithOAuth')).toBeInTheDocument();
   });
 });
 

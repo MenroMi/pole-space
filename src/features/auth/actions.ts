@@ -2,6 +2,7 @@
 import bcrypt from 'bcryptjs';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { after } from 'next/server';
 import { AuthError } from 'next-auth';
 import { getLocale } from 'next-intl/server';
 import { z } from 'zod';
@@ -10,7 +11,12 @@ import { checkedLocale, defaultLocale } from '@/i18n/routing';
 import type { Locale } from '@/i18n/routing';
 import { signIn } from '@/shared/lib/auth';
 import { getClientIp } from '@/shared/lib/client-ip';
-import { SERVICE_UNAVAILABLE, TOO_MANY_REQUESTS } from '@/shared/lib/error-codes';
+import {
+  EMAIL_NOT_VERIFIED,
+  SERVICE_UNAVAILABLE,
+  TOO_MANY_REQUESTS,
+} from '@/shared/lib/error-codes';
+import { BCRYPT_COST } from '@/shared/lib/password-hash';
 import { prisma } from '@/shared/lib/prisma';
 import {
   emailStatusRatelimit,
@@ -22,6 +28,7 @@ import {
 
 import { RESEND_COOLDOWN_MS } from './lib/cooldown-config';
 import { sendVerificationEmail } from './lib/email';
+import { readPendingVerification, writePendingVerification } from './lib/pending-verification';
 import { sendPasswordResetEmail } from './lib/reset-email';
 import {
   generateResetToken,
@@ -47,7 +54,7 @@ export async function signupAction(data: SignupFormData) {
 
   const locale = checkedLocale(await getLocale());
 
-  const hashed = await bcrypt.hash(parsed.data.password, 10);
+  const hashed = await bcrypt.hash(parsed.data.password, BCRYPT_COST);
   await prisma.user.create({
     data: {
       firstName: parsed.data.firstName,
@@ -69,7 +76,8 @@ export async function signupAction(data: SignupFormData) {
     return { error: 'Failed to send email, please try again' };
   }
 
-  redirect(`/${locale}/verify-email?sent=true&email=${encodeURIComponent(parsed.data.email)}`);
+  await writePendingVerification(parsed.data.email, { sent: true });
+  redirect(`/${locale}/verify-email?sent=true`);
 }
 
 export async function loginAction(data: LoginFormData) {
@@ -88,8 +96,9 @@ export async function loginAction(data: LoginFormData) {
     if (error instanceof AuthError) {
       const cause = error.cause as { err?: Error } | undefined;
       const message = cause?.err?.message ?? 'Invalid credentials';
-      if (message === 'Please verify your email first') {
-        return { error: message, email };
+      if (message === EMAIL_NOT_VERIFIED) {
+        // authorize only says this after a correct password, so the email can go to /verify-email.
+        await writePendingVerification(email, { sent: false });
       }
       return { error: message };
     }
@@ -97,52 +106,54 @@ export async function loginAction(data: LoginFormData) {
   }
 }
 
-export async function resendVerificationAction(rawEmail: string) {
+async function sendVerificationIfPending(email: string, locale: Locale) {
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (user?.emailVerified !== null) return;
+  const existing = await prisma.verificationToken.findFirst({ where: { identifier: email } });
+  if (existing && Date.now() - existing.createdAt.getTime() < RESEND_COOLDOWN_MS) return;
+
+  await deleteUserTokens(email);
+  const token = await generateVerificationToken(email, locale);
+  try {
+    await sendVerificationEmail(email, token, locale);
+  } catch (err) {
+    console.error('[resendVerificationAction] email send failed:', err);
+    await deleteUserTokens(email);
+  }
+}
+
+/**
+ * Re-sends the link for `rawEmail` (typed on the expired screen) or the cookie's email. The account is
+ * only looked up after the response, so neither the answer nor its timing tells accounts apart.
+ */
+export async function resendVerificationAction(rawEmail?: string) {
   const locale = checkedLocale(await getLocale());
-  const parsed = emailSchema.safeParse(rawEmail);
+  const parsed = emailSchema.safeParse(
+    rawEmail === undefined ? (await readPendingVerification())?.email : rawEmail,
+  );
   if (!parsed.success) redirect(`/${locale}/verify-email?error=invalid`);
   const email = parsed.data;
   const limit = await resendRatelimit.limit(email);
   if (limit.unavailable) redirect(`/${locale}/verify-email?error=unavailable`);
   if (!limit.success) redirect(`/${locale}/verify-email?error=rate-limited`);
 
-  const user = await prisma.user.findUnique({ where: { email } });
-
-  if (!user) redirect(`/${locale}/verify-email?error=invalid`);
-  if (user.emailVerified !== null) redirect(`/${locale}/catalog`);
-
-  const existing = await prisma.verificationToken.findFirst({ where: { identifier: email } });
-  if (existing) {
-    if (Date.now() - existing.createdAt.getTime() < RESEND_COOLDOWN_MS) {
-      redirect(`/${locale}/verify-email?sent=true&email=${encodeURIComponent(email)}`);
-    }
-  }
-
-  await deleteUserTokens(email);
-  const token = await generateVerificationToken(email, locale);
-
-  try {
-    await sendVerificationEmail(email, token, locale);
-  } catch {
-    await deleteUserTokens(email);
-    redirect(`/${locale}/verify-email?error=send-failed&email=${encodeURIComponent(email)}`);
-  }
-
-  redirect(`/${locale}/verify-email?sent=true&email=${encodeURIComponent(email)}`);
+  await writePendingVerification(email, { sent: true });
+  after(() => sendVerificationIfPending(email, locale));
+  redirect(`/${locale}/verify-email?sent=true`);
 }
 
-// Unknown, unverified, invalid and throttled emails all get `false`; the per-IP limit slows bulk probing for verified ones.
-export async function checkEmailVerifiedAction(rawEmail: string): Promise<boolean> {
-  const parsed = emailSchema.safeParse(rawEmail);
-  if (!parsed.success) return false;
+// Only a verification after this browser started waiting counts, so a typed-in address of an old account reads `false`.
+export async function checkEmailVerifiedAction(): Promise<boolean> {
+  const pending = await readPendingVerification();
+  if (!pending) return false;
   const { success } = await emailStatusRatelimit.limit(getClientIp(await headers()));
   if (!success) return false;
 
   const user = await prisma.user.findUnique({
-    where: { email: parsed.data },
+    where: { email: pending.email },
     select: { emailVerified: true },
   });
-  return user !== null && user.emailVerified !== null;
+  return !!user?.emailVerified && user.emailVerified.getTime() >= pending.since;
 }
 
 const forgotPasswordSchema = z.object({ email: emailSchema });
@@ -206,10 +217,13 @@ export async function resetPasswordAction(
 
   const tokenLocale = (record.locale ?? defaultLocale) as Locale;
 
-  const hashed = await bcrypt.hash(newPassword, 10);
+  const hashed = await bcrypt.hash(newPassword, BCRYPT_COST);
   // Many-variants don't throw: a double submit finds no token, and a deleted account updates no row.
   const [updated] = await prisma.$transaction([
-    prisma.user.updateMany({ where: { email: record.email }, data: { password: hashed } }),
+    prisma.user.updateMany({
+      where: { email: record.email },
+      data: { password: hashed, passwordChangedAt: new Date() },
+    }),
     prisma.passwordResetToken.deleteMany({ where: { email: record.email } }),
   ]);
   if (updated.count === 0) return { error: 'invalid' };

@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 
 import { Link } from '@/i18n/navigation';
 import { auth } from '@/shared/lib/auth';
-import { prisma } from '@/shared/lib/prisma';
+import { findSessionAccount } from '@/shared/lib/session-account';
 
 import FavouritesButton from './FavouritesButton';
 import HeaderNav from './HeaderNav';
@@ -12,17 +12,10 @@ import UserMenu from './UserMenu';
 
 export default async function Header() {
   const [session, t] = await Promise.all([auth(), getTranslations('nav')]);
-  // Name, image and role are read fresh from DB (not the session JWT): the JWT can
-  // lag behind a profile edit (it's updated client-side after revalidatePath has
-  // already re-rendered this layout), and admin demotion must take effect immediately
-  // rather than persisting up to 7 days until JWT expiry.
+  // Name, image and role come from the DB, since the JWT lags behind profile edits and admin demotion.
+  // auth() already read this account to check the session, so the cached lookup costs no extra query.
   const userId = session?.user?.id;
-  const dbUser = userId
-    ? await prisma.user.findUnique({
-        where: { id: userId },
-        select: { role: true, firstName: true, lastName: true, image: true },
-      })
-    : null;
+  const dbUser = userId ? await findSessionAccount(userId) : null;
   const role = dbUser?.role ?? null;
   const user = dbUser
     ? {

@@ -9,6 +9,8 @@ export const authBaseConfig = {
   callbacks: {
     jwt({ token, user, account, profile, trigger, session }) {
       if (user) {
+        // `iat` is re-stamped whenever the session is refreshed, so the sign-in moment needs its own claim.
+        token.authTime = Date.now();
         token.role = (user as { role?: string }).role;
         token.blockedAt = (user as { blockedAt?: Date | null }).blockedAt?.toISOString() ?? null;
         if (account?.type === 'oauth' || account?.type === 'oidc') {
@@ -36,6 +38,7 @@ export const authBaseConfig = {
         if (token.sub) session.user.id = token.sub;
         session.user.role = token.role as string | undefined;
         session.user.blockedAt = token.blockedAt as string | null | undefined;
+        session.user.authTime = token.authTime;
         if (token.picture) session.user.image = token.picture as string;
       }
       return session;

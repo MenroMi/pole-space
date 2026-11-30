@@ -9,8 +9,13 @@ import { redirect } from '@/i18n/navigation';
 import { checkedLocale, locales } from '@/i18n/routing';
 import { auth } from '@/shared/lib/auth';
 import { cloudinary } from '@/shared/lib/cloudinary';
+import { TOO_MANY_REQUESTS } from '@/shared/lib/error-codes';
+import { isImageBuffer } from '@/shared/lib/image-buffer';
 import { localizeMove, localizeTag } from '@/shared/lib/localize';
+import { BCRYPT_COST } from '@/shared/lib/password-hash';
 import { prisma } from '@/shared/lib/prisma';
+import { avatarUploadRatelimit } from '@/shared/lib/ratelimit';
+import { signedInBeforePasswordChange } from '@/shared/lib/session-freshness';
 import { getActiveSessionUser } from '@/shared/lib/session-user';
 import type { LearnStatus } from '@/shared/types';
 
@@ -93,6 +98,8 @@ export async function updateProfileAction(data: {
 
 export async function uploadAvatarAction(formData: FormData) {
   const userId = await requireAuth();
+  const limit = await avatarUploadRatelimit.limit(userId);
+  if (!limit.success) return { success: false as const, error: TOO_MANY_REQUESTS };
   const file = formData.get('avatar') as File | null;
   if (!file) return { success: false as const, error: 'No file provided' };
   if (!file.type.startsWith('image/'))
@@ -101,6 +108,8 @@ export async function uploadAvatarAction(formData: FormData) {
     return { success: false as const, error: 'File size must be under 5MB' };
 
   const buffer = Buffer.from(await file.arrayBuffer());
+  if (!isImageBuffer(buffer))
+    return { success: false as const, error: 'Only image files are allowed' };
   const result = await new Promise<{ secure_url: string }>((resolve, reject) => {
     cloudinary.uploader
       .upload_stream(
@@ -140,7 +149,7 @@ export async function changePasswordAction(data: { currentPassword: string; newP
   const valid = await bcrypt.compare(parsed.data.currentPassword, user.password);
   if (!valid) return { success: false as const, error: 'Current password is incorrect' };
 
-  const hashed = await bcrypt.hash(parsed.data.newPassword, 10);
+  const hashed = await bcrypt.hash(parsed.data.newPassword, BCRYPT_COST);
   await prisma.user.update({ where: { id: userId }, data: { password: hashed } });
   return { success: true as const };
 }
@@ -300,9 +309,11 @@ export async function recordStreakActivityAction(timezone: string): Promise<void
         longestStreak: true,
         timezone: true,
         blockedAt: true,
+        passwordChangedAt: true,
       },
     });
     if (!user || user.blockedAt) return;
+    if (signedInBeforePasswordChange(session.user?.authTime, user.passwordChangedAt)) return;
 
     const day = resolveStreakDay(timezone, user.timezone);
     if (!day) return;

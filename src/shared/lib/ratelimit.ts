@@ -57,6 +57,8 @@ export function warnIfRatelimitDisabled() {
 // Auth flows fail closed: unthrottled sign-in or reset emails are worse than a clear "try later".
 const AUTH = { failClosed: true };
 
+// Avatar uploads come from signed-in users, so a Redis outage shouldn't block them.
+export const avatarUploadRatelimit = makeRatelimit(10, '1 h', 'rl:avatar', { failClosed: false });
 export const geocodeRatelimit = makeRatelimit(20, '1 m', 'rl:geocode', { failClosed: false });
 export const signinRatelimit = makeRatelimit(10, '15 m', 'rl:signin', AUTH);
 export const signupRatelimit = makeRatelimit(5, '1 h', 'rl:signup', AUTH);

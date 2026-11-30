@@ -64,10 +64,10 @@
     "verifyEmail": {
       "sentHeading": "sprawdź swoją skrzynkę.",
       "sentBody": "wysłaliśmy link weryfikacyjny na twój e-mail. wygaśnie za 24 godziny.",
+      "pendingHeading": "potwierdź swój e-mail.",
+      "pendingBody": "twój e-mail nie jest jeszcze potwierdzony. wyślij sobie nowy link weryfikacyjny.",
       "expiredHeading": "link wygasł.",
       "expiredBody": "twój link weryfikacyjny wygasł. podaj e-mail, żeby dostać nowy.",
-      "sendFailedHeading": "nie udało się wysłać e-maila.",
-      "sendFailedBody": "nie mogliśmy dostarczyć e-maila weryfikacyjnego. spróbuj ponownie.",
       "invalidHeading": "nieprawidłowy link.",
       "invalidBody": "ten link weryfikacyjny jest nieprawidłowy. zarejestruj się ponownie.",
       "serverHeading": "coś poszło nie tak.",
@@ -120,7 +120,6 @@
       "oauthSignin": "Nie można rozpocząć logowania. Spróbuj ponownie.",
       "oauthGeneric": "Logowanie nie powiodło się. Spróbuj ponownie.",
       "accountBlocked": "Twoje konto zostało zablokowane. Jeśli uważasz, że to pomyłka, napisz do nas na support@pole-space.com.",
-      "pleaseSignInWithOAuth": "To konto używa logowania przez Google lub Facebook. Użyj jednego z przycisków poniżej.",
       "serviceUnavailable": "Ta operacja jest chwilowo niedostępna. Napisz do nas na support@pole-space.com.",
       "generic": "Coś poszło nie tak. Spróbuj ponownie."
     },
@@ -242,6 +241,7 @@
     "avatarOnlyImages": "Dozwolone są tylko pliki graficzne",
     "avatarMaxSize": "Plik musi być mniejszy niż 5 MB",
     "avatarUploadFailed": "Przesyłanie nie powiodło się",
+    "avatarTooManyUploads": "Zbyt wiele prób przesłania. Spróbuj ponownie później.",
     "removePhoto": "Usuń zdjęcie",
     "heroSettingsLabel": "Ustawienia profilu",
     "profileNavLabel": "Sekcje profilu",

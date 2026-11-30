@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 
 vi.mock('next/navigation', () => ({ notFound: vi.fn() }));
 vi.mock('@/shared/lib/auth', () => ({ auth: vi.fn() }));
+vi.mock('@/shared/lib/session-user', () => ({ getActiveSessionUser: vi.fn() }));
 vi.mock('@/features/moves', () => ({
   getMoveByIdAction: vi.fn(),
   getMoveUserState: vi.fn(),
@@ -18,6 +19,7 @@ vi.mock('@/features/moves/components/RelatedMoves', () => ({
 }));
 
 import { auth } from '@/shared/lib/auth';
+import { getActiveSessionUser } from '@/shared/lib/session-user';
 import {
   getMoveByIdAction,
   getMoveUserState,
@@ -28,6 +30,7 @@ import * as pageModule from './page';
 import MoveDetailPage, { generateMetadata } from './page';
 
 const mockAuth = auth as ReturnType<typeof vi.fn>;
+const mockActiveUser = getActiveSessionUser as ReturnType<typeof vi.fn>;
 const mockGetMove = getMoveByIdAction as ReturnType<typeof vi.fn>;
 const mockGetRelated = getRelatedMovesAction as ReturnType<typeof vi.fn>;
 const mockGetUserState = getMoveUserState as ReturnType<typeof vi.fn>;
@@ -53,6 +56,7 @@ const move = {
 beforeEach(() => {
   vi.clearAllMocks();
   mockAuth.mockResolvedValue(null);
+  mockActiveUser.mockResolvedValue(null);
   mockGetMove.mockResolvedValue(move);
   mockGetRelated.mockResolvedValue([]);
 });
@@ -79,7 +83,7 @@ describe('MoveDetailPage', () => {
     await MoveDetailPage({ params: Promise.resolve({ id: 'move-1', locale: 'pl' }) });
     expect(mockGetUserState).not.toHaveBeenCalled();
 
-    mockAuth.mockResolvedValue({ user: { id: 'user-1' } });
+    mockActiveUser.mockResolvedValue({ id: 'user-1', role: 'USER' });
     mockGetUserState.mockResolvedValue({ isFavourited: true, currentProgress: 'LEARNED' });
     render(await MoveDetailPage({ params: Promise.resolve({ id: 'move-1', locale: 'pl' }) }));
     expect(mockGetUserState).toHaveBeenCalledWith('move-1', 'user-1');
@@ -87,6 +91,13 @@ describe('MoveDetailPage', () => {
       expect.objectContaining({ isFavourited: true, currentProgress: 'LEARNED' }),
       undefined,
     );
+  });
+
+  it("hides the user's state from a session the DB no longer accepts (reset password, block)", async () => {
+    mockAuth.mockResolvedValue({ user: { id: 'user-1' } });
+    mockActiveUser.mockResolvedValue(null);
+    await MoveDetailPage({ params: Promise.resolve({ id: 'move-1', locale: 'pl' }) });
+    expect(mockGetUserState).not.toHaveBeenCalled();
   });
 
   it('passes an empty user state to MovePlayer when signed out', async () => {

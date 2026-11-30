@@ -4,6 +4,7 @@ import createIntlMiddleware from 'next-intl/middleware';
 
 import { routing } from '@/i18n/routing';
 import { authBaseConfig } from '@/shared/lib/auth.config';
+import { isSessionEndedSearch } from '@/shared/lib/session-ended';
 
 const { auth } = NextAuth(authBaseConfig);
 
@@ -25,7 +26,8 @@ export function getProtectedRedirect(
   const locale = segments[0] ?? 'pl';
   const pathWithoutLocale = '/' + segments.slice(1).join('/');
 
-  if (isAuthenticated && authPaths.includes(pathWithoutLocale)) {
+  const endedSessionLogin = pathWithoutLocale === '/login' && isSessionEndedSearch(search);
+  if (isAuthenticated && authPaths.includes(pathWithoutLocale) && !endedSessionLogin) {
     return new URL(`/${locale}/catalog`, requestUrl);
   }
   const isProtected = protectedPaths.some(
