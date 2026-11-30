@@ -3,6 +3,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+const { mockReplace } = vi.hoisted(() => ({ mockReplace: vi.fn() }));
+
 vi.mock('next/image', () => ({
   default: ({ src, alt }: { src: string; alt: string }) => <img src={src} alt={alt} />,
 }));
@@ -17,15 +19,30 @@ vi.mock('@/i18n/navigation', () => ({
     children?: React.ReactNode;
   }) => React.createElement('a', { href, ...props }, children),
   usePathname: () => '/catalog',
-  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+  useRouter: () => ({ replace: mockReplace, push: vi.fn() }),
   redirect: vi.fn(),
 }));
 
 vi.mock('next-auth/react', () => ({ signOut: vi.fn() }));
+vi.mock('@/shared/lib/session-ended', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/lib/session-ended')>()),
+  sessionEndedOnServer: vi.fn(),
+}));
 
 // Mock Radix primitives so tests don't depend on JSDOM portal/pointer quirks
 vi.mock('@/shared/components/ui/dropdown-menu', () => ({
-  DropdownMenu: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  DropdownMenu: ({
+    children,
+    onOpenChange,
+  }: {
+    children: React.ReactNode;
+    onOpenChange?: (open: boolean) => void;
+  }) => (
+    <div>
+      <button type="button" data-testid="open-menu" onClick={() => onOpenChange?.(true)} />
+      {children}
+    </div>
+  ),
   DropdownMenuTrigger: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   DropdownMenuContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   DropdownMenuItem: ({
@@ -89,9 +106,11 @@ vi.mock('@/shared/components/ui/alert-dialog', () => ({
 }));
 
 import { signOut } from 'next-auth/react';
+import { sessionEndedOnServer } from '@/shared/lib/session-ended';
 import UserMenu from './UserMenu';
 
 const mockSignOut = signOut as ReturnType<typeof vi.fn>;
+const mockSessionEnded = sessionEndedOnServer as ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -200,5 +219,30 @@ describe('UserMenu — Log out confirmation', () => {
     await u.click(screen.getByRole('menuitem', { name: 'logOut' }));
     await u.click(screen.getByRole('button', { name: 'logOutConfirmAction' }));
     expect(await screen.findByText('logOutError')).toBeInTheDocument();
+  });
+});
+
+describe('UserMenu — session recheck on open', () => {
+  const user = { name: 'Alice', image: null };
+
+  it('sends a signed-in menu whose session the server ended to the session-ended login', async () => {
+    mockSessionEnded.mockResolvedValue(true);
+    render(<UserMenu user={user} />);
+    await userEvent.setup().click(screen.getByTestId('open-menu'));
+    expect(mockReplace).toHaveBeenCalledWith({ pathname: '/login', query: { session: 'ended' } });
+  });
+
+  it('stays put while the session is still valid', async () => {
+    mockSessionEnded.mockResolvedValue(false);
+    render(<UserMenu user={user} />);
+    await userEvent.setup().click(screen.getByTestId('open-menu'));
+    expect(mockSessionEnded).toHaveBeenCalledTimes(1);
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('skips the check for a guest menu', async () => {
+    render(<UserMenu user={null} />);
+    await userEvent.setup().click(screen.getByTestId('open-menu'));
+    expect(mockSessionEnded).not.toHaveBeenCalled();
   });
 });
