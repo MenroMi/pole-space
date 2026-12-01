@@ -197,10 +197,11 @@ _Original note (2026-05-30):_
 - `route.ts` no longer includes email in `?error=expired` redirect
 - `ExpiredEmailForm` prompts user to re-enter email on the expired page
 
-### E2e / browser tests (Playwright)
+### ~~E2e / browser tests (Playwright)~~ ✅ Auth smoke set done (2026-12-01, branch `test/playwright-e2e`)
 
-- No browser-level coverage for login/signup flows
-- Fix: set up Playwright, add e2e tests for: signup → verify email → login → access protected route
+- `@playwright/test` 1.65.2, Chromium only, `npm run e2e:db` + `npm run test:e2e`; CI job `E2E` on every PR. Spec/plan: `docs/superpowers/{specs,plans}/2026-12-01-playwright-e2e*`.
+- Covered (`e2e/auth.spec.ts`): signed-out `/pl/profile` → login; signup → email (fake Resend) → verify → login → profile; sign-in before verifying (#7); sign-out → profile redirects again.
+- Left: return to `callbackUrl` after password sign-in (blocked by #57); catalog, favourites, progress, admin, avatar — add one by one.
 
 ### ~~Proxy matcher scope (minor)~~ ✅ Resolved (2026-04-19)
 
@@ -656,7 +657,7 @@ _Negative:_
 
 - [ ] `username` always NULL — no UI to set it
 - [x] ~~Elite Member badge — hardcoded stub~~ ✅ removed (Day Streak branch, 2026-05-30)
-- [ ] Playwright e2e tests
+- [x] ~~Playwright e2e tests~~ ✅ auth smoke set (2026-12-01), see «E2e / browser tests» under Post-Features Security Hardening
 - [ ] `buildTagConditions` cross-locale OR — latent risk (no current data triggers it): if two distinct tags ever share `name_pl` of one and `name_en` of another, the filter will silently merge them. Long-term fix: resolve URL-tag → id server-side instead of OR-fallback.
 
 ~~**Profile Overview — mobile polish**~~ ✅ Done (2026-05-28, commit 9777924)
