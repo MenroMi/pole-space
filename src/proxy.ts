@@ -18,8 +18,6 @@ export function getProtectedRedirect(
   isAuthenticated: boolean,
   requestUrl: string,
   search: string = '',
-  role?: string,
-  blockedAt?: string | null,
 ): URL | null {
   // pathname includes locale prefix e.g. /pl/profile
   const segments = pathname.split('/').filter(Boolean);
@@ -37,10 +35,7 @@ export function getProtectedRedirect(
     const callbackUrl = encodeURIComponent(pathname + search);
     return new URL(`/${locale}/login?callbackUrl=${callbackUrl}`, requestUrl);
   }
-  const isAdminPath = pathWithoutLocale === '/admin' || pathWithoutLocale.startsWith('/admin/');
-  if (isAdminPath && isAuthenticated && (role !== 'ADMIN' || blockedAt)) {
-    return new URL(`/${locale}/catalog`, requestUrl);
-  }
+
   return null;
 }
 
@@ -53,8 +48,6 @@ export default auth(async (req) => {
     !!req.auth,
     req.url,
     req.nextUrl.search,
-    req.auth?.user?.role ?? undefined,
-    req.auth?.user?.blockedAt ?? undefined,
   );
   if (redirectUrl) return NextResponse.redirect(redirectUrl);
 

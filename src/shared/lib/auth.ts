@@ -77,7 +77,10 @@ export const authConfig = {
       if (params.user || !token.sub) return token;
       try {
         const account = await findSessionAccount(token.sub);
-        return isSessionAccountActive(account, token.authTime) ? token : null;
+        if (!isSessionAccountActive(account, token.authTime)) return null;
+        // An admin can change the role after sign-in; the row is already loaded, so keep the token in step.
+        token.role = account.role;
+        return token;
       } catch (err) {
         // A thrown error would also clear the cookie, signing everyone out during a DB outage; guarded actions re-check.
         console.error('[auth] session check failed:', err);

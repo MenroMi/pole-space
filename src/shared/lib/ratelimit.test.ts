@@ -64,6 +64,29 @@ describe('ratelimit with Upstash configured', () => {
     );
   });
 
+  it('rejects auth requests as unavailable when the limiter times out', async () => {
+    mockLimit.mockResolvedValue({ success: true, reason: 'timeout' });
+    const { signinRatelimit } = await loadModule();
+    await expect(signinRatelimit.limit('a@b.c')).resolves.toEqual({
+      success: false,
+      unavailable: true,
+    });
+    expect(consoleError).toHaveBeenCalledWith(
+      expect.stringContaining('rl:signin'),
+      expect.any(Error),
+    );
+  });
+
+  it('lets geocode requests through when the limiter times out', async () => {
+    mockLimit.mockResolvedValue({ success: true, reason: 'timeout' });
+    const { geocodeRatelimit } = await loadModule();
+    await expect(geocodeRatelimit.limit('1.2.3.4')).resolves.toEqual({ success: true });
+    expect(consoleError).toHaveBeenCalledWith(
+      expect.stringContaining('rl:geocode'),
+      expect.any(Error),
+    );
+  });
+
   it('does not warn about missing config in production', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     const { warnIfRatelimitDisabled } = await loadModule();
