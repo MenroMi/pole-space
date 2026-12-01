@@ -184,6 +184,12 @@ describe('jwt callback — session check', () => {
     );
   });
 
+  it('takes the role from the account, since it may have changed after sign-in', async () => {
+    mockFindUnique.mockResolvedValue({ ...activeAccount, role: 'ADMIN' });
+    const token = await getJwt()({ token: { ...existingToken, role: 'USER' } });
+    expect(token).toMatchObject({ sub: 'user-1', role: 'ADMIN' });
+  });
+
   it('ends the session when the account was deleted', async () => {
     mockFindUnique.mockResolvedValue(null);
     expect(await getJwt()({ token: existingToken })).toBeNull();
