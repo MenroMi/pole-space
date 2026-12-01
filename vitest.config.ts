@@ -7,7 +7,8 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
     globals: true,
-    exclude: ['node_modules', '.worktrees/**', '.claude/worktrees/**'],
+    // Playwright specs run under `playwright test`; e2e helpers' own `*.test.ts` still run here.
+    exclude: ['node_modules', '.worktrees/**', '.claude/worktrees/**', 'e2e/**/*.spec.ts'],
     env: {
       DATABASE_URL: 'postgresql://localhost/test',
     },
