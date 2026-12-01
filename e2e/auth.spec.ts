@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
-import { verifyLinkFrom, waitForEmail } from './support/mailbox';
+import { emailsTo, verifyLinkFrom, waitForEmail } from './support/mailbox';
 import { logIn, newTestUser, signUp, type TestUser } from './support/users';
 
 const LOGIN_FROM_PROFILE = /\/pl\/login\?callbackUrl=%2Fpl%2Fprofile$/;
@@ -25,6 +25,7 @@ test('sign up, verify by email, sign in, open the profile', async ({ page, reque
   await expect(page.getByRole('heading', { name: 'sprawdź swoją skrzynkę.' })).toBeVisible();
 
   const email = await waitForEmail(request, user.email);
+  expect(await emailsTo(request, user.email)).toHaveLength(1);
   expect(email.to).toEqual([user.email]);
   expect(email.subject).toBe('Zweryfikuj swój e-mail — Pole Space');
   const link = verifyLinkFrom(email);

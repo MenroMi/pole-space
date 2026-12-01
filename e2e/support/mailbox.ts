@@ -4,13 +4,17 @@ import type { CapturedEmail } from '../fake-resend/server';
 
 import { E2E_BASE_URL, FAKE_RESEND_URL } from './env';
 
+export async function emailsTo(request: APIRequestContext, to: string): Promise<CapturedEmail[]> {
+  const res = await request.get(`${FAKE_RESEND_URL}/emails`, { params: { to } });
+  return (await res.json()) as CapturedEmail[];
+}
+
 export async function waitForEmail(request: APIRequestContext, to: string): Promise<CapturedEmail> {
   let emails: CapturedEmail[] = [];
   await expect
     .poll(
       async () => {
-        const res = await request.get(`${FAKE_RESEND_URL}/emails`, { params: { to } });
-        emails = (await res.json()) as CapturedEmail[];
+        emails = await emailsTo(request, to);
         return emails.length;
       },
       { message: `no email to ${to}`, timeout: 10_000 },

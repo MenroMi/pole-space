@@ -40,6 +40,15 @@ describe('buildE2eEnv', () => {
     expect(env.NEXT_TELEMETRY_DISABLED).toBe('1');
   });
 
+  it('pins the vars a developer shell could use to override the e2e values', () => {
+    const env = buildE2eEnv({});
+    // dotenv in prisma.config.ts would let .env win over DATABASE_URL with this set.
+    expect(env.DOTENV_CONFIG_OVERRIDE).toBe('');
+    // next-auth prefers AUTH_* over NEXTAUTH_*.
+    expect(env.AUTH_SECRET).toBe(env.NEXTAUTH_SECRET);
+    expect(env.AUTH_URL).toBe('http://127.0.0.1:3100');
+  });
+
   it('sets every key from .env.example', () => {
     const example = fs.readFileSync(path.join(process.cwd(), '.env.example'), 'utf8');
     const keys = readEnvFileKeys(dirWith({ '.env.example': example }));
@@ -59,6 +68,21 @@ describe('readEnvFileKeys', () => {
       '.env.example': 'G=\n',
     });
     expect(readEnvFileKeys(dir).sort()).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G']);
+  });
+
+  it('finds keys in the forms Next’s dotenv also loads', () => {
+    const dir = dirWith({ '.env.local': 'COLON_KEY: secret\nDOT.KEY=1\nDASH-KEY=1\n9DIGIT=1\n' });
+    expect(readEnvFileKeys(dir).sort()).toEqual(['9DIGIT', 'COLON_KEY', 'DASH-KEY', 'DOT.KEY']);
+  });
+
+  it('reads every .env* file, including mode-specific ones like .env.test.local', () => {
+    const dir = dirWith({
+      '.env.test': 'A=1\n',
+      '.env.test.local': 'B=1\n',
+      '.env.development': 'C=1\n',
+      'not-env': 'D=1\n',
+    });
+    expect(readEnvFileKeys(dir).sort()).toEqual(['A', 'B', 'C']);
   });
 
   it('returns each key once', () => {
@@ -89,6 +113,9 @@ describe('assertSafeE2eEnv', () => {
     'postgresql://u:p@ep-restless-bar.neon.tech/db',
     'postgresql://u:p@localhost.neon.tech/db',
     'postgresql://u:p@127.0.0.1.example.com/db',
+    // pg-connection-string lets these query params replace the URL host.
+    'postgresql://u:p@localhost:5433/db?host=ep-restless-bar.neon.tech',
+    'postgresql://u:p@localhost:5433/db?sslmode=require&hostaddr=10.0.0.5',
   ])('refuses non-loopback DATABASE_URL %s', (url) => {
     expect(() => assertSafeE2eEnv(dirWith({}), buildE2eEnv({ E2E_DATABASE_URL: url }))).toThrow(
       /DATABASE_URL/,
