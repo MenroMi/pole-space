@@ -35,7 +35,9 @@ function makeRatelimit(
   return {
     async limit(identifier: string): Promise<RatelimitResult> {
       try {
-        const { success } = await ratelimit.limit(identifier);
+        const { success, reason } = await ratelimit.limit(identifier);
+        // The library answers its own 5 s timeout with success: true, which would skip failClosed.
+        if (reason === 'timeout') throw new Error('rate limit check timed out');
         return { success };
       } catch (error) {
         console.error(`[ratelimit] ${prefix}: Redis unavailable`, error);
