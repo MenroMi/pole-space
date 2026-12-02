@@ -50,6 +50,11 @@ describe('SignupForm', () => {
     expect(screen.getByRole('button', { name: 'submit' })).toBeInTheDocument();
   });
 
+  it('posts the form, so a submit before hydration never puts the password in the URL', () => {
+    const { container } = render(<SignupForm />);
+    expect(container.querySelector('form')).toHaveAttribute('method', 'post');
+  });
+
   it('shows validation error for missing firstName on submit', async () => {
     const user = userEvent.setup();
     render(<SignupForm />);

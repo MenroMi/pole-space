@@ -3,8 +3,9 @@ import { defineConfig, devices } from '@playwright/test';
 import { assertSafeE2eEnv, buildE2eEnv, E2E_BASE_URL, FAKE_RESEND_URL } from './e2e/support/env';
 
 // Runs before any server starts, so a leaking or non-local env stops the run up front.
+// The config's own folder, not cwd: Playwright starts the servers there, so Next and Prisma read its `.env*`.
 const env = buildE2eEnv(process.env);
-assertSafeE2eEnv(process.cwd(), env);
+assertSafeE2eEnv(__dirname, env);
 
 const isCI = Boolean(process.env.CI);
 

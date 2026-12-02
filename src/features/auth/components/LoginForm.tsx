@@ -154,7 +154,8 @@ export function LoginForm() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
+      {/* POST so a submit before hydration never puts the password in the URL. */}
+      <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-8">
         <div className="space-y-6">
           {/* Email */}
           <div className="group">

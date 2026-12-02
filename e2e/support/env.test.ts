@@ -85,6 +85,13 @@ describe('readEnvFileKeys', () => {
     expect(readEnvFileKeys(dir).sort()).toEqual(['A', 'B', 'C']);
   });
 
+  it('follows a symlinked .env.local, as Next does (e.g. in a git worktree)', () => {
+    const target = dirWith({ 'real.env': 'LINKED_SECRET=x\n' });
+    const dir = dirWith({});
+    fs.symlinkSync(path.join(target, 'real.env'), path.join(dir, '.env.local'));
+    expect(readEnvFileKeys(dir)).toEqual(['LINKED_SECRET']);
+  });
+
   it('returns each key once', () => {
     const dir = dirWith({ '.env': 'A=1\n', '.env.local': 'A=2\n' });
     expect(readEnvFileKeys(dir)).toEqual(['A']);

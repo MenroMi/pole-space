@@ -56,11 +56,12 @@ export function buildE2eEnv(
 export function readEnvFileKeys(dir: string): string[] {
   const keys = new Set<string>();
   // Every `.env*` file, because NODE_ENV from the shell decides which of them Next loads.
+  // `statSync` follows symlinks like Next does; a worktree often links `.env.local`.
   const files = fs
-    .readdirSync(dir, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.startsWith('.env'));
+    .readdirSync(dir)
+    .filter((name) => name.startsWith('.env') && fs.statSync(path.join(dir, name)).isFile());
   for (const file of files) {
-    for (const line of fs.readFileSync(path.join(dir, file.name), 'utf8').split(/\r?\n/)) {
+    for (const line of fs.readFileSync(path.join(dir, file), 'utf8').split(/\r?\n/)) {
       const match = KEY_LINE.exec(line);
       if (match) keys.add(match[1]);
     }
