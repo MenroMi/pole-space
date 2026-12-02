@@ -1,0 +1,17 @@
+# Throwaway Postgres for e2e runs: bound to 127.0.0.1 only, data in tmpfs so every start is a clean DB.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: e2e
+      POSTGRES_PASSWORD: e2e
+      POSTGRES_DB: e2e
+    ports:
+      - '127.0.0.1:5433:5432'
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U e2e -d e2e']
+      interval: 2s
+      timeout: 5s
+      retries: 15

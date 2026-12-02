@@ -46,6 +46,11 @@ describe('LoginForm', () => {
     expect(screen.getByRole('button', { name: 'submit' })).toBeInTheDocument();
   });
 
+  it('posts the form, so a submit before hydration never puts the password in the URL', () => {
+    const { container } = render(<LoginForm />);
+    expect(container.querySelector('form')).toHaveAttribute('method', 'post');
+  });
+
   it('renders forgot password link pointing to /forgot-password', () => {
     render(<LoginForm />);
     const link = screen.getByRole('link', { name: /forgot/i });

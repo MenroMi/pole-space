@@ -197,10 +197,18 @@ _Original note (2026-05-30):_
 - `route.ts` no longer includes email in `?error=expired` redirect
 - `ExpiredEmailForm` prompts user to re-enter email on the expired page
 
-### E2e / browser tests (Playwright)
+### ~~E2e / browser tests (Playwright)~~ ✅ Auth smoke set done (2026-12-01, branch `test/playwright-e2e`)
 
-- No browser-level coverage for login/signup flows
-- Fix: set up Playwright, add e2e tests for: signup → verify email → login → access protected route
+- `@playwright/test` 1.65.2, Chromium only, `npm run e2e:db` + `npm run test:e2e`; CI job `E2E` on every PR. Spec/plan: `docs/superpowers/{specs,plans}/2026-12-01-playwright-e2e*`.
+- Covered (`e2e/auth.spec.ts`): signed-out `/pl/profile` → login; signup → email (fake Resend) → verify → login → profile; sign-in before verifying (#7); sign-out → profile redirects again.
+- Left: return to `callbackUrl` after password sign-in (blocked by #57); catalog, favourites, progress, admin, avatar — add one by one.
+- Follow-ups from the PR #58 reviews (low risk, all XS):
+  - [ ] Env guard reads `.env*` line by line, but Next's dotenv first turns lone `\r` into `\n` and lets `KEY:` take its value from the next line (`(?:\s*=\s*?|:\s+?)`), so a CR-only file or `KEY:⏎value` hides keys from the guard. Fix: normalise `/\r\n?/g` → `\n` and match over the whole file with the same regex.
+  - [ ] Shell env reaches the e2e server unchecked: Playwright spawns it with `{...process.env, ...env}`, and the guard only checks keys from files (`AUTH_SECRET` / `AUTH_URL` / `DOTENV_CONFIG_OVERRIDE` are already pinned; e.g. `AUTH_GOOGLE_ID` isn't). Fix: allowlist shell keys (`PATH`, `HOME`, `CI`, …) and blank the rest, or refuse risky ones.
+  - [ ] A local `npm run test:e2e` overwrites the production build in `.next` with one built from the e2e env (`NEXT_PUBLIC_FACEBOOK_ENABLED=false` inlined); a later `npm start` serves it. Fix: build e2e into its own `distDir` via an env var read by `next.config.ts`.
+  - [ ] An empty `E2E_DATABASE_URL` fails with a bare `Invalid URL` (`??` keeps `''`); use `||` or name the key in the error.
+  - [ ] Fake Resend's async handler throws on a non-string `to` element → unhandled rejection stops the server; wrap it and answer 500 (the SDK always sends strings).
+  - [ ] Scenario 3 checks the resend link's text, not its `href`.
 
 ### ~~Proxy matcher scope (minor)~~ ✅ Resolved (2026-04-19)
 
@@ -656,7 +664,7 @@ _Negative:_
 
 - [ ] `username` always NULL — no UI to set it
 - [x] ~~Elite Member badge — hardcoded stub~~ ✅ removed (Day Streak branch, 2026-05-30)
-- [ ] Playwright e2e tests
+- [x] ~~Playwright e2e tests~~ ✅ auth smoke set (2026-12-01), see «E2e / browser tests» under Post-Features Security Hardening
 - [ ] `buildTagConditions` cross-locale OR — latent risk (no current data triggers it): if two distinct tags ever share `name_pl` of one and `name_en` of another, the filter will silently merge them. Long-term fix: resolve URL-tag → id server-side instead of OR-fallback.
 
 ~~**Profile Overview — mobile polish**~~ ✅ Done (2026-05-28, commit 9777924)

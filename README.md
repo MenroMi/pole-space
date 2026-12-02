@@ -50,13 +50,23 @@ Seeds live in `prisma/` and run with `npx tsx`, e.g. `npx tsx prisma/seed.ts` (m
 
 ## Scripts
 
-| Command                             | What it does                |
-| ----------------------------------- | --------------------------- |
-| `npm run dev`                       | Dev server                  |
-| `npm run build` / `npm start`       | Production build and server |
-| `npm run test` / `npm run test:run` | Vitest in watch mode / once |
-| `npm run typecheck`                 | `tsc --noEmit`              |
-| `npm run lint` / `npm run format`   | ESLint / Prettier           |
+| Command                                  | What it does                           |
+| ---------------------------------------- | -------------------------------------- |
+| `npm run dev`                            | Dev server                             |
+| `npm run build` / `npm start`            | Production build and server            |
+| `npm run test` / `npm run test:run`      | Vitest in watch mode / once            |
+| `npm run typecheck`                      | `tsc --noEmit`                         |
+| `npm run lint` / `npm run format`        | ESLint / Prettier                      |
+| `npm run e2e:db` / `npm run e2e:db:down` | Start / stop the e2e Postgres (Docker) |
+| `npm run test:e2e`                       | Playwright e2e tests                   |
+
+### E2E tests
+
+Needs Docker. Run `npm run e2e:db`, then `npm run test:e2e`. Playwright builds the app and serves it on
+`http://127.0.0.1:3100` against a throwaway Postgres on `127.0.0.1:5433` and a fake Resend on
+`127.0.0.1:3101`, so no real email, Neon, Upstash or OAuth is touched. Values from `.env.local` are never
+used: the run fails if an env file has a key that `e2e/support/env.ts` doesn't override, so add new keys
+there. Report: `npx playwright show-report`.
 
 ## Project layout
 
